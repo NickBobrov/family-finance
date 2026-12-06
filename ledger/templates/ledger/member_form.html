@@ -1,0 +1,16 @@
+{% extends "ledger/base.html" %}
+{% block title %}Добавить участника · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>Добавить участника</h1>
+    <p class="muted">Участник получит доступ к расходам семьи и сможет добавлять других участников.</p>
+    <form class="form-stack" method="post">
+      {% csrf_token %}
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Создать</button>
+        <a class="button button-quiet" href="{% url 'ledger:members' %}">Отмена</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

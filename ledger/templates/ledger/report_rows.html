@@ -1,0 +1,5 @@
+<ul class="record-list report-rows">
+  {% for row in rows %}
+    <li><span>{{ row.label }}</span><strong>{{ row.amount|floatformat:"2g" }} ₽</strong></li>
+  {% endfor %}
+</ul>

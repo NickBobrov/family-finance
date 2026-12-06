@@ -1,0 +1,13 @@
+<form class="catalog-inline-form" method="post" action="{% if parent %}{% url 'ledger:catalog-add-child' parent.pk %}{% else %}{% url 'ledger:catalog-create' catalog %}{% endif %}" data-inline-save="{% url 'ledger:catalog-inline-create' catalog %}" data-inline-new>
+  {% csrf_token %}
+  {% if parent %}<input type="hidden" name="parent" value="{{ parent.pk }}">{% endif %}
+  <div class="catalog-inline-controls">
+    <label class="field catalog-inline-name">
+      <span class="visually-hidden">{% if parent %}Новая подкатегория{% else %}{{ definition.new_label }}{% endif %}</span>
+      <input type="text" name="name" placeholder="{% if parent %}Новая подкатегория{% else %}{{ definition.new_label }}{% endif %}" maxlength="100" required enterkeyhint="done" data-inline-field>
+    </label>
+    {% if definition.kinds %}{% include "ledger/catalog_inline_kind.html" with item=None %}{% endif %}
+    <button class="button button-quiet catalog-inline-submit" type="submit">Добавить</button>
+  </div>
+  <p class="catalog-inline-error" role="alert" data-inline-error hidden></p>
+</form>

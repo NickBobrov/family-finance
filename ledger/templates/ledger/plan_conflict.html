@@ -1,0 +1,15 @@
+{% extends "ledger/base.html" %}
+{% block title %}Плановая операция · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>Плановая операция</h1>
+    <p class="notice notice-conflict" role="alert">{{ message }}</p>
+    {% if item %}<p>{{ item.rule.title }} · {{ item.date|date:"j E Y" }}</p>{% endif %}
+    {% if form.is_bound %}
+      <div class="form-stack">
+        {% include "ledger/form_fields.html" %}
+      </div>
+    {% endif %}
+    <a class="button button-secondary" href="{% url 'ledger:plan-list' %}">К планам</a>
+  </section>
+{% endblock %}

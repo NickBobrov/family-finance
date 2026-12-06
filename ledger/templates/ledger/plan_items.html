@@ -1,0 +1,20 @@
+{% if items %}
+  <ul class="scheduled-list">
+    {% for item in items %}
+      <li class="scheduled-item">
+        <div>
+          <strong>{{ item.rule.title }}</strong>
+          <p class="expense-comment">{{ item.date|date:"j E Y" }} · {{ item.rule.get_kind_display }} · {{ item.rule.classification }}</p>
+          {% if not item.calendar_verified %}<p class="expense-comment">Предварительная дата по календарю</p>{% endif %}
+        </div>
+        <strong class="planned-amount">{{ item.rule.amount|floatformat:"2g" }} ₽</strong>
+        <div class="scheduled-actions">
+          <a class="text-action" href="{% url 'ledger:plan-confirm' item.rule.pk item.slot %}">Подтвердить</a>
+          <a class="text-action text-danger" href="{% url 'ledger:plan-skip' item.rule.pk item.slot %}">Удалить</a>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="empty-state">За этот период плановых операций нет.</p>
+{% endif %}

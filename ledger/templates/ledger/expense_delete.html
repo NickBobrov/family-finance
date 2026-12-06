@@ -1,0 +1,29 @@
+{% extends "ledger/base.html" %}
+{% block title %}Удалить операцию · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>Удалить операцию</h1>
+    {% if conflict and record %}
+      <p class="notice notice-conflict" role="alert">Другой участник изменил операцию. Проверьте актуальные данные перед удалением.</p>
+    {% endif %}
+    {% if record %}
+      <dl class="details">
+        <dt>Операция</dt><dd>{{ record.get_kind_display }}</dd>
+        <dt>Дата</dt><dd>{{ record.date|date:"j E Y" }}</dd>
+        <dt>{% if record.income_type %}Вид дохода{% else %}Категория{% endif %}</dt><dd>{{ record.classification }}</dd>
+        <dt>Сумма</dt><dd>{{ record.amount|floatformat:"2g" }} ₽</dd>
+      </dl>
+      <form class="form-stack" method="post">
+        {% csrf_token %}
+        {% include "ledger/form_fields.html" %}
+        <div class="form-actions">
+          <button class="button button-danger" type="submit">Удалить</button>
+          <a class="button button-quiet" href="{{ back_url }}">Отмена</a>
+        </div>
+      </form>
+    {% else %}
+      <p class="notice notice-conflict" role="alert">Эта операция уже удалена.</p>
+      <a class="button button-quiet" href="{{ back_url }}">К журналу</a>
+    {% endif %}
+  </section>
+{% endblock %}

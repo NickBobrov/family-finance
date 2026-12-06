@@ -1,0 +1,17 @@
+{% extends "ledger/base.html" %}
+{% block title %}Удалить плановую операцию · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>Удалить плановую операцию</h1>
+    <dl class="details">
+      <dt>Название</dt><dd>{{ item.rule.title }}</dd>
+      <dt>Дата</dt><dd>{{ item.date|date:"j E Y" }}</dd>
+      <dt>Сумма</dt><dd>{{ item.rule.amount|floatformat:"2g" }} ₽</dd>
+    </dl>
+    <form method="post" class="form-actions">
+      {% csrf_token %}
+      <button class="button button-danger" type="submit">Удалить</button>
+      <a class="button button-quiet" href="{{ back_url }}">Отмена</a>
+    </form>
+  </section>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "ledger/base.html" %}
+{% block title %}Журнал · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>Журнал</h1>
+    <div class="heading-actions">
+      <a class="button button-primary" href="{% url 'ledger:expense-create' %}?date={{ day|date:'Y-m-d' }}">Добавить расход</a>
+      <a class="button button-secondary" href="{% url 'ledger:income-create' %}?date={{ day|date:'Y-m-d' }}">Добавить доход</a>
+      <a class="button button-secondary" href="{% url 'ledger:refund-create' %}">Возврат</a>
+    </div>
+  </div>
+
+  <div class="journal-overview">
+    <section class="daily-total" aria-labelledby="daily-total-label">
+      <h2 id="daily-total-label">Расходы за день</h2>
+      <p class="daily-amount">{{ total|floatformat:"2g" }} <span>₽</span></p>
+      <p class="daily-date"><time datetime="{{ day|date:'Y-m-d' }}">{{ day|date:"j E Y" }}</time></p>
+    </section>
+    <form class="panel date-filter" method="get" aria-label="Выбор дня">
+      <div class="field">
+        {{ date_form.date.label_tag }}
+        {{ date_form.date }}
+        {{ date_form.date.errors }}
+      </div>
+      <button class="button button-secondary" type="submit">Показать</button>
+    </form>
+  </div>
+
+  <section class="panel ledger-panel" aria-labelledby="ledger-heading">
+    <h2 id="ledger-heading">Журнал операций</h2>
+    {% if operations %}
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th scope="col">Назначение</th>
+            <th scope="col">Платёжное средство</th>
+            <th scope="col" class="money">Сумма</th>
+            <th scope="col" class="table-actions">Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for operation in operations %}
+            <tr>
+              <td class="expense-category">
+                <span class="operation-kind{% if operation.kind != 'expense' %} kind-credit{% endif %}">{{ operation.get_kind_display }}</span>
+                <strong>{{ operation.classification }}</strong>
+                {% if operation.comment %}<p class="expense-comment">{{ operation.comment }}</p>{% endif %}
+              </td>
+              <td class="expense-method">{{ operation.payment_method|default:"—" }}</td>
+              <td class="money expense-amount{% if operation.kind != 'expense' %} kind-credit{% endif %}">{% if operation.kind == 'expense' %}−{% else %}+{% endif %}{{ operation.amount|floatformat:"2g" }} ₽</td>
+              <td class="table-actions expense-actions">
+                <a class="text-action" href="{% url 'ledger:expense-edit' operation.pk %}">Изменить</a>
+                <a class="text-action text-danger" href="{% url 'ledger:expense-delete' operation.pk %}">Удалить</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-state">За этот день фактических операций пока нет.</p>
+    {% endif %}
+  </section>
+  {% if plans %}
+    <section class="panel ledger-panel panel-spacing" aria-labelledby="daily-plan-heading">
+      <h2 id="daily-plan-heading">Плановые операции</h2>
+      {% include "ledger/plan_items.html" with items=plans %}
+    </section>
+  {% endif %}
+{% endblock %}

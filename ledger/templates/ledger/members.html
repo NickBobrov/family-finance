@@ -1,0 +1,15 @@
+{% extends "ledger/base.html" %}
+{% block title %}Участники · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>Участники</h1>
+    <a class="button button-primary" href="{% url 'ledger:member-create' %}">Добавить участника</a>
+  </div>
+  <section class="panel" aria-label="Участники семьи">
+    <ul class="record-list member-list">
+      {% for member in members %}
+        <li><strong>{{ member.get_username }}</strong>{% if member == user %}<span>Вы</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

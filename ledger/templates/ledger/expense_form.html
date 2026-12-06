@@ -1,0 +1,36 @@
+{% extends "ledger/base.html" %}
+{% block title %}{{ title }} · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>{{ title }}</h1>
+    {% if item %}
+      <p class="muted">{{ item.rule.title }} · {{ item.date|date:"j E Y" }}</p>
+    {% endif %}
+    {% if latest %}
+      <div class="notice notice-conflict" role="alert">
+        <p><strong>Другой участник изменил эту операцию.</strong> Сверьте данные перед повторным сохранением.</p>
+        <dl class="details">
+          <dt>Актуальная сумма</dt><dd>{{ latest.amount|floatformat:"2g" }} ₽</dd>
+          <dt>Дата</dt><dd>{{ latest.date|date:"j E Y" }}</dd>
+          <dt>{% if latest.income_type %}Вид дохода{% else %}Категория{% endif %}</dt><dd>{{ latest.classification }}</dd>
+          {% if latest.payment_method %}<dt>Платёжное средство</dt><dd>{{ latest.payment_method }}</dd>{% endif %}
+          {% if latest.comment %}<dt>Комментарий</dt><dd>{{ latest.comment }}</dd>{% endif %}
+        </dl>
+      </div>
+    {% elif gone %}
+      <p class="notice notice-conflict" role="alert">Эта операция уже удалена. Введённые данные показаны ниже.</p>
+    {% endif %}
+    <form class="form-stack" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="operation_kind" value="{{ form.kind }}">
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        {% if not gone %}<button class="button button-primary" type="submit">{{ save_label|default:"Сохранить" }}</button>{% endif %}
+        <a class="button button-quiet" href="{{ back_url }}">К журналу</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
+{% block scripts %}
+  {% if form.category %}{% include "ledger/category_picker.html" %}{% endif %}
+{% endblock %}

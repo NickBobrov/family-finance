@@ -1,0 +1,33 @@
+{% extends "ledger/base.html" %}
+{% block title %}Планы · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>Планы</h1>
+    <a class="button button-primary" href="{% url 'ledger:plan-create' %}">Добавить плановую операцию</a>
+  </div>
+  {% include "ledger/period_filter.html" %}
+  <section class="panel panel-spacing">
+    <h2>Ожидают подтверждения</h2>
+    {% if not form.errors %}{% include "ledger/plan_items.html" %}{% endif %}
+  </section>
+  <section class="panel panel-spacing">
+    <h2>Действующие правила</h2>
+    <ul class="scheduled-list">
+      {% for rule in rules %}
+        <li class="scheduled-item">
+          <div>
+            <strong>{{ rule.title }}</strong>
+            <p class="expense-comment">{{ rule.get_frequency_display }} · с {{ rule.start_date|date:"j E Y" }}{% if rule.end_date %} по {{ rule.end_date|date:"j E Y" }}{% endif %}</p>
+          </div>
+          <strong class="planned-amount">{{ rule.amount|floatformat:"2g" }} ₽</strong>
+          <div class="scheduled-actions">
+            <a class="text-action" href="{% url 'ledger:plan-edit' rule.pk %}">Изменить</a>
+            <a class="text-action text-danger" href="{% url 'ledger:plan-stop' rule.pk %}">Остановить</a>
+          </div>
+        </li>
+      {% empty %}
+        <li class="empty-state">Действующих правил пока нет.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

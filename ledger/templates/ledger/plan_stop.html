@@ -1,0 +1,14 @@
+{% extends "ledger/base.html" %}
+{% block title %}Остановить правило · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>Остановить правило</h1>
+    <p><strong>{{ rule.title }}</strong></p>
+    <p>Платежи с очередными сроками начиная с сегодняшнего дня исчезнут из списка ожидающих подтверждения.</p>
+    <form method="post" class="form-actions">
+      {% csrf_token %}
+      <button class="button button-danger" type="submit">Остановить</button>
+      <a class="button button-quiet" href="{% url 'ledger:plan-list' %}">Отмена</a>
+    </form>
+  </section>
+{% endblock %}

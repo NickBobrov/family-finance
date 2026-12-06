@@ -1,0 +1,9 @@
+<label class="field catalog-inline-kind">
+  <span class="visually-hidden">Тип платёжного средства</span>
+  <select name="kind" required data-inline-field>
+    {% if not item %}<option value="">Тип средства</option>{% endif %}
+    {% for value, label in definition.kinds %}
+      <option value="{{ value }}"{% if item.kind == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+</label>

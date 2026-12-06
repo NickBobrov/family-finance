@@ -1,0 +1,20 @@
+{% extends "ledger/base.html" %}
+{% block title %}Справочники · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading"><h1>Справочники</h1></div>
+  <nav aria-label="Виды справочников">
+    <ul class="catalog-menu" role="list">
+      {% for key, entry in catalogs.items %}
+        <li{% if key == 'categories' %} id="expense-categories"{% endif %}>
+          <a class="catalog-card" href="{% url 'ledger:catalog-list' key %}">
+            <span class="catalog-card-text">
+              <strong>{{ entry.title }}</strong>
+              <span>{{ entry.description }}</span>
+            </span>
+            <span class="catalog-chevron" aria-hidden="true"></span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+{% endblock %}

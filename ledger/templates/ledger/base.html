@@ -1,0 +1,47 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Семейный бюджет{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'ledger/style.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{% url 'ledger:expense-list' %}">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Семейный бюджет
+      </a>
+      {% if user.is_authenticated %}
+        {% block navigation %}
+          <nav class="site-nav" aria-label="Основная навигация">
+            <a href="{% url 'ledger:expense-list' %}"{% if request.resolver_match.url_name == 'expense-list' %} aria-current="page"{% endif %}>Журнал</a>
+            <a href="{% url 'ledger:plan-list' %}"{% if request.resolver_match.url_name == 'plan-list' %} aria-current="page"{% endif %}>Планы</a>
+            <a href="{% url 'ledger:calendar' %}"{% if request.resolver_match.url_name == 'calendar' %} aria-current="page"{% endif %}>Календарь</a>
+            <a href="{% url 'ledger:report' %}"{% if request.resolver_match.url_name == 'report' %} aria-current="page"{% endif %}>Отчёты</a>
+            <a href="{% url 'ledger:catalogs' %}"{% if request.resolver_match.url_name == 'catalogs' %} aria-current="page"{% elif catalog %} aria-current="location"{% endif %}>Справочники</a>
+            <a href="{% url 'ledger:members' %}"{% if request.resolver_match.url_name == 'members' %} aria-current="page"{% endif %}>Участники</a>
+          </nav>
+        {% endblock %}
+        <form class="account" method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <span class="account-name">{{ user.get_username }}</span>
+          <button class="button button-quiet" type="submit">Выйти</button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+  <main class="container workspace">
+    {% if messages %}
+      <ul class="notices" role="status">
+        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container site-footer">Версия {{ app_version }}</footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,13 @@
+{% extends "ledger/base.html" %}
+{% block title %}Вход · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel login-panel">
+    <h1>Вход</h1>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      {% include "ledger/form_fields.html" %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="button button-primary" type="submit">Войти</button>
+    </form>
+  </section>
+{% endblock %}

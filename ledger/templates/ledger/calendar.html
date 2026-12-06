@@ -1,0 +1,45 @@
+{% extends "ledger/base.html" %}
+{% block title %}Календарь · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>Календарь</h1>
+    <a class="button button-primary" href="{% url 'ledger:plan-create' %}">Добавить плановую операцию</a>
+  </div>
+  <section class="panel calendar-panel">
+    <div class="calendar-heading">
+      <h2>{{ month|date:"F Y"|capfirst }}</h2>
+      <nav class="heading-actions" aria-label="Месяц">
+        {% if previous %}<a class="button button-secondary" href="?month={{ previous }}">Предыдущий</a>{% endif %}
+        <a class="button button-quiet" href="{% url 'ledger:calendar' %}">Текущий</a>
+        {% if following %}<a class="button button-secondary" href="?month={{ following }}">Следующий</a>{% endif %}
+      </nav>
+    </div>
+    {% if not calendar_verified %}
+      <p class="notice notice-conflict">Рабочие даты этого года предварительные. Для расчёта использованы пятидневная неделя и федеральные праздники.</p>
+    {% endif %}
+    <table class="month-grid" aria-label="{{ month|date:'F Y' }}">
+      <thead><tr><th>Пн</th><th>Вт</th><th>Ср</th><th>Чт</th><th>Пт</th><th>Сб</th><th>Вс</th></tr></thead>
+      <tbody>
+        {% for week in weeks %}
+          <tr>
+            {% for day in week %}
+              <td{% if not day %} class="calendar-blank"{% elif not day.is_workday %} class="calendar-day-off"{% endif %}>
+                {% if day %}
+                  <a class="calendar-day{% if day.date == today %} calendar-today{% endif %}" href="{{ day.url }}" aria-label="{{ day.date|date:'j E Y' }}, факт {{ day.actual }}, план {{ day.planned }}">
+                    <strong>{{ day.date.day }}</strong>
+                    {% if day.actual %}<span class="day-count">Факт {{ day.actual }}</span>{% endif %}
+                    {% if day.planned %}<span class="day-count day-planned">План {{ day.planned }}</span>{% endif %}
+                  </a>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel panel-spacing">
+    <h2>Плановые операции за месяц</h2>
+    {% include "ledger/plan_items.html" %}
+  </section>
+{% endblock %}

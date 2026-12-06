@@ -1,0 +1,21 @@
+{% extends "ledger/base.html" %}
+{% block title %}{{ title }} · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <nav class="catalog-breadcrumb" aria-label="Путь к справочнику">
+      <a href="{{ back_url }}"><span aria-hidden="true">←</span> {{ definition.title }}</a>
+    </nav>
+    <h1>{{ title }}</h1>
+    {% if changing_parent %}
+      <p class="muted">При переносе подкатегории связанные расходы будут показаны в новой группе отчёта.</p>
+    {% endif %}
+    <form class="form-stack" method="post">
+      {% csrf_token %}
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Сохранить</button>
+        <a class="button button-quiet" href="{{ back_url }}">Отмена</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

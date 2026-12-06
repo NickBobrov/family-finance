@@ -1,0 +1,15 @@
+{% load static %}
+<template id="category-picker-template">
+  <div class="category-picker">
+    <div class="category-picker-control">
+      <input type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+             autocomplete="off" inputmode="search" placeholder="Найти категорию">
+      <button class="category-picker-clear" type="button" aria-label="Очистить категорию" hidden>×</button>
+    </div>
+    <div class="category-picker-menu" hidden>
+      <ul class="category-picker-list" role="listbox" aria-label="Категории расходов"></ul>
+      <p class="category-picker-empty" role="status" hidden>Категории не найдены.</p>
+    </div>
+  </div>
+</template>
+<script type="module" src="{% static 'ledger/category-picker.js' %}"></script>

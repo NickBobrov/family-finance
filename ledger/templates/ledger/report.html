@@ -1,0 +1,46 @@
+{% extends "ledger/base.html" %}
+{% load static %}
+{% block title %}Отчёты · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading"><h1>Отчёты</h1></div>
+  {% include "ledger/period_filter.html" %}
+  {% if totals %}
+    <div class="report-totals panel-spacing">
+      <section class="panel report-total"><h2>Доходы</h2><p>{{ totals.income|floatformat:"2g" }} ₽</p></section>
+      <section class="panel report-total"><h2>Расходы</h2><p>{{ totals.expenses|floatformat:"2g" }} ₽</p></section>
+      <section class="daily-total report-total"><h2>Разница</h2><p>{{ totals.difference|floatformat:"2g" }} ₽</p></section>
+    </div>
+    {% if totals.has_operations %}
+      <div class="catalog-grid panel-spacing">
+        <section class="panel">
+          <h2>Расходы по категориям</h2>
+          {% if totals.expense_rows %}
+            <div class="chart-panel"><canvas id="expenses-chart" role="img" aria-label="Диаграмма расходов по категориям"></canvas></div>
+            {% include "ledger/report_rows.html" with rows=totals.expense_rows %}
+          {% else %}
+            <p class="empty-state">Расходов за период нет.</p>
+          {% endif %}
+        </section>
+        <section class="panel">
+          <h2>Доходы по видам</h2>
+          {% if totals.income_rows %}
+            <div class="chart-panel"><canvas id="incomes-chart" role="img" aria-label="Диаграмма доходов по видам"></canvas></div>
+            {% include "ledger/report_rows.html" with rows=totals.income_rows %}
+          {% else %}
+            <p class="empty-state">Доходов за период нет.</p>
+          {% endif %}
+        </section>
+      </div>
+      {{ totals.expense_rows|json_script:"report-expenses" }}
+      {{ totals.income_rows|json_script:"report-incomes" }}
+    {% else %}
+      <section class="panel panel-spacing"><p class="empty-state">За этот период фактических операций нет.</p></section>
+    {% endif %}
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if totals.has_operations %}
+    <script defer src="{% static 'vendor/chart.umd.min.js' %}"></script>
+    <script defer src="{% static 'ledger/report.js' %}"></script>
+  {% endif %}
+{% endblock %}

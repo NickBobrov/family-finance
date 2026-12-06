@@ -1,0 +1,8 @@
+*
+!requirements.txt
+!manage.py
+!family_finance/
+!family_finance/**
+!ledger/
+!ledger/**
+**/__pycache__

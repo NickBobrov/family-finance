@@ -1,0 +1,19 @@
+<div class="catalog-editor" data-inline-catalog="{{ catalog }}">
+  <p class="catalog-editor-hint">Названия сохраняются по Enter или при выходе из поля.{% if definition.kinds %} Для нового средства укажите название и тип.{% endif %}</p>
+  {% if query and not items %}<p class="empty-state" data-inline-empty>По вашему запросу ничего не найдено.</p>{% endif %}
+  <p class="catalog-editor-feedback" role="status" data-inline-status></p>
+  <ul class="catalog-inline-list{% if catalog == 'categories' %} category-tree-roots{% endif %}" role="list" data-inline-list>
+    {% if catalog == 'categories' %}
+      {% for branch in items %}
+        {% include "ledger/category_tree_branch.html" %}
+      {% endfor %}
+    {% else %}
+      {% for item in items %}
+        {% include "ledger/catalog_inline_item.html" %}
+      {% endfor %}
+    {% endif %}
+    <li class="catalog-inline-draft" data-inline-draft>
+      {% include "ledger/catalog_inline_draft.html" with parent=None %}
+    </li>
+  </ul>
+</div>

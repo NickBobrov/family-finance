@@ -1,0 +1,32 @@
+{% extends "ledger/base.html" %}
+{% load static %}
+{% block title %}{{ definition.title }} · Семейный бюджет{% endblock %}
+{% block content %}
+  <nav class="catalog-breadcrumb" aria-label="Путь к справочнику">
+    <a href="{% url 'ledger:catalogs' %}"><span aria-hidden="true">←</span> Справочники</a>
+  </nav>
+  <div class="page-heading catalog-heading">
+    <h1>{{ definition.title }}</h1>
+  </div>
+  <div class="catalog-layout">
+    <nav class="catalog-nav" aria-label="Виды справочников">
+      {% for key, entry in catalogs.items %}
+        <a href="{% url 'ledger:catalog-list' key %}"{% if key == catalog %} aria-current="page"{% endif %}>{{ entry.title }}</a>
+      {% endfor %}
+    </nav>
+    <section class="panel catalog-content" aria-label="Записи справочника">
+      <form class="catalog-search" method="get" action="{% url 'ledger:catalog-list' catalog %}" role="search" aria-label="Поиск по справочнику">
+        <div class="field catalog-search-field">
+          <label for="catalog-query" class="visually-hidden">Поиск по названию</label>
+          <input type="search" id="catalog-query" name="q" value="{{ query }}" maxlength="200" enterkeyhint="search" placeholder="{% if catalog == 'categories' %}Категория или подкатегория{% else %}Название{% endif %}">
+        </div>
+        <button class="button button-secondary" type="submit">Найти</button>
+        {% if query %}<a class="button button-quiet" href="{% url 'ledger:catalog-list' catalog %}">Сбросить</a>{% endif %}
+      </form>
+      {% include "ledger/catalog_editor.html" %}
+    </section>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'ledger/catalog-editor.js' %}" defer></script>
+{% endblock %}

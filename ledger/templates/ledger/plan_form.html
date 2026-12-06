@@ -1,0 +1,20 @@
+{% extends "ledger/base.html" %}
+{% load static %}
+{% block title %}{{ title }} · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>{{ title }}</h1>
+    <form class="form-stack" method="post" data-plan-form>
+      {% csrf_token %}
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Сохранить</button>
+        <a class="button button-quiet" href="{% url 'ledger:plan-list' %}">К планам</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
+{% block scripts %}
+  {% include "ledger/category_picker.html" %}
+  <script type="module" src="{% static 'ledger/plan-form.js' %}"></script>
+{% endblock %}

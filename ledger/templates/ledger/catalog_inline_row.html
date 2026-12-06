@@ -1,0 +1,30 @@
+<form class="catalog-inline-form" method="post" action="{% url 'ledger:catalog-edit' catalog item.pk %}{% if query %}?q={{ query|urlencode }}{% endif %}" data-inline-save="{% url 'ledger:catalog-inline-edit' catalog item.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="revision" value="{{ item.revision }}">
+  <div class="catalog-inline-controls">
+    <div class="field catalog-inline-name">
+      <label class="visually-hidden" for="catalog-name-{{ item.pk }}">{% if item.parent_id %}Название подкатегории{% else %}{{ definition.name_label }}{% endif %}</label>
+      <input id="catalog-name-{{ item.pk }}" type="text" name="name" value="{{ item.name }}" maxlength="100" required enterkeyhint="done" data-inline-field>
+      {% if catalog == 'incomes' and item.previous_workday %}<span class="catalog-meta">Перенос на предыдущий рабочий день</span>{% endif %}
+    </div>
+    {% if definition.kinds %}{% include "ledger/catalog_inline_kind.html" %}{% endif %}
+    <span class="catalog-status" data-inline-hidden{% if item.active %} hidden{% endif %}>{% if catalog == 'categories' %}Скрыта{% else %}Скрыто{% endif %}</span>
+    {% if item.parent_id %}
+      <details class="catalog-inline-options" data-inline-options>
+        <summary aria-label="Перенести подкатегорию" title="Перенести подкатегорию"><span aria-hidden="true">⋯</span></summary>
+        <div class="catalog-inline-settings">
+          <div class="field">
+            <label for="category-parent-{{ item.pk }}">Основная категория</label>
+            <select id="category-parent-{{ item.pk }}" name="parent" data-inline-field>
+              {% for root in roots %}
+                <option value="{{ root.pk }}"{% if root.pk == item.parent_id %} selected{% endif %}>{{ root.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </details>
+    {% endif %}
+    <button class="button button-quiet catalog-inline-submit" type="submit">Сохранить</button>
+  </div>
+  <p class="catalog-inline-error" role="alert" data-inline-error hidden></p>
+</form>
