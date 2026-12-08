@@ -32,11 +32,19 @@ def is_workday(day):
     )
 
 
-def previous_workday(day):
+def _nearest_workday(day, step, boundary):
     verified = day.year in EXTRA_DAYS_OFF
     while not is_workday(day):
-        if day == date.min:
+        if day == boundary:
             return day, False
-        day -= ONE_DAY
+        day += step
         verified = verified and day.year in EXTRA_DAYS_OFF
     return day, verified
+
+
+def previous_workday(day):
+    return _nearest_workday(day, -ONE_DAY, date.min)
+
+
+def next_workday(day):
+    return _nearest_workday(day, ONE_DAY, date.max)

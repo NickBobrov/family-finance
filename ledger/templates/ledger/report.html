@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Отчёты · Семейный бюджет{% endblock %}
 {% block content %}
-  <div class="page-heading"><h1>Отчёты</h1></div>
+  <div class="page-heading"><h1>Отчёты</h1><a class="button button-secondary" href="{% url 'ledger:limits' %}">Лимиты по категориям</a></div>
   {% include "ledger/period_filter.html" %}
   {% if totals %}
     <div class="report-totals panel-spacing">
@@ -10,13 +10,26 @@
       <section class="panel report-total"><h2>Расходы</h2><p>{{ totals.expenses|floatformat:"2g" }} ₽</p></section>
       <section class="daily-total report-total"><h2>Разница</h2><p>{{ totals.difference|floatformat:"2g" }} ₽</p></section>
     </div>
+    <section class="panel panel-spacing">
+      <h2>План и факт за период</h2>
+      <div class="wide-table">
+        <table class="summary-table">
+          <thead><tr><th scope="col">Показатель</th><th scope="col">План</th><th scope="col">Факт</th><th scope="col">Факт − план</th></tr></thead>
+          <tbody>
+            {% for label, planned, actual, difference in comparisons %}
+              <tr><th scope="row">{{ label }}</th><td>{{ planned|floatformat:"2g" }} ₽</td><td>{{ actual|floatformat:"2g" }} ₽</td><td>{{ difference|floatformat:"2g" }} ₽</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
     {% if totals.has_operations %}
       <div class="catalog-grid panel-spacing">
         <section class="panel">
           <h2>Расходы по категориям</h2>
           {% if totals.expense_rows %}
             <div class="chart-panel"><canvas id="expenses-chart" role="img" aria-label="Диаграмма расходов по категориям"></canvas></div>
-            {% include "ledger/report_rows.html" with rows=totals.expense_rows %}
+            {% include "ledger/report_rows.html" with rows=expenses %}
           {% else %}
             <p class="empty-state">Расходов за период нет.</p>
           {% endif %}
@@ -25,14 +38,14 @@
           <h2>Доходы по видам</h2>
           {% if totals.income_rows %}
             <div class="chart-panel"><canvas id="incomes-chart" role="img" aria-label="Диаграмма доходов по видам"></canvas></div>
-            {% include "ledger/report_rows.html" with rows=totals.income_rows %}
+            {% include "ledger/report_rows.html" with rows=incomes %}
           {% else %}
             <p class="empty-state">Доходов за период нет.</p>
           {% endif %}
         </section>
       </div>
-      {{ totals.expense_rows|json_script:"report-expenses" }}
-      {{ totals.income_rows|json_script:"report-incomes" }}
+      {{ expenses|json_script:"report-expenses" }}
+      {{ incomes|json_script:"report-incomes" }}
     {% else %}
       <section class="panel panel-spacing"><p class="empty-state">За этот период фактических операций нет.</p></section>
     {% endif %}

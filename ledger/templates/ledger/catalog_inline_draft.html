@@ -1,4 +1,4 @@
-<form class="catalog-inline-form" method="post" action="{% if parent %}{% url 'ledger:catalog-add-child' parent.pk %}{% else %}{% url 'ledger:catalog-create' catalog %}{% endif %}" data-inline-save="{% url 'ledger:catalog-inline-create' catalog %}" data-inline-new>
+<form class="catalog-inline-form" method="post" action="{% if parent %}{% url 'ledger:catalog-add-child' parent.pk %}{% else %}{% url 'ledger:catalog-create' catalog %}{% endif %}{% if query %}?q={{ query|urlencode }}{% endif %}" data-inline-save="{% url 'ledger:catalog-inline-create' catalog %}{% if query %}?q={{ query|urlencode }}{% endif %}" data-inline-new>
   {% csrf_token %}
   {% if parent %}<input type="hidden" name="parent" value="{{ parent.pk }}">{% endif %}
   <div class="catalog-inline-controls">

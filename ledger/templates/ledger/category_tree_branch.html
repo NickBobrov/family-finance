@@ -10,9 +10,9 @@
       {% for child in branch.children %}
         {% include "ledger/category_tree_leaf.html" with category=child %}
       {% endfor %}
-      <li class="catalog-inline-draft" data-inline-draft>
+      {% if can_edit %}<li class="catalog-inline-draft" data-inline-draft>
         {% include "ledger/catalog_inline_draft.html" with parent=category %}
-      </li>
+      </li>{% endif %}
     </ul>
   </li>
 {% endwith %}

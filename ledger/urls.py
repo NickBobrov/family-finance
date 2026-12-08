@@ -1,17 +1,26 @@
 from django.urls import path
 
-from . import plan_views, views
+from . import balance_views, journal_views, member_views, plan_views, report_views, views
 from .models import Operation
 
 app_name = "ledger"
 
 urlpatterns = [
-    path("", views.expense_list, name="expense-list"),
-    path("expenses/add/", views.operation_create, name="expense-create"),
-    path("incomes/add/", views.operation_create, {"kind": Operation.Kind.INCOME}, name="income-create"),
-    path("refunds/add/", views.operation_create, {"kind": Operation.Kind.REFUND}, name="refund-create"),
-    path("expenses/<int:pk>/edit/", views.expense_edit, name="expense-edit"),
-    path("expenses/<int:pk>/delete/", views.expense_delete, name="expense-delete"),
+    path("", journal_views.expense_list, name="expense-list"),
+    path("journal/export/", journal_views.journal_export, name="journal-export"),
+    path("journal/day/", journal_views.change_day_status, name="day-status"),
+    path("history/", journal_views.history, name="history"),
+    path("balances/", balance_views.balances, name="balances"),
+    path("balances/<int:pk>/set/", balance_views.balance_set, name="balance-set"),
+    path("balances/transfers/add/", balance_views.transfer_create, name="transfer-create"),
+    path("balances/transfers/<int:pk>/edit/", balance_views.transfer_edit, name="transfer-edit"),
+    path("balances/transfers/<int:pk>/delete/", balance_views.transfer_edit, {"remove": True}, name="transfer-delete"),
+    path("expenses/add/", journal_views.operation_create, name="expense-create"),
+    path("incomes/add/", journal_views.operation_create, {"kind": Operation.Kind.INCOME}, name="income-create"),
+    path("refunds/add/", journal_views.operation_create, {"kind": Operation.Kind.REFUND}, name="refund-create"),
+    path("expenses/<int:purchase_pk>/refund/", journal_views.operation_create, {"kind": Operation.Kind.REFUND}, name="refund-purchase"),
+    path("expenses/<int:pk>/edit/", journal_views.expense_edit, name="expense-edit"),
+    path("expenses/<int:pk>/delete/", journal_views.expense_delete, name="expense-delete"),
     path("catalogs/", views.catalogs, name="catalogs"),
     path("catalogs/<str:catalog>/", views.catalog_list, name="catalog-list"),
     path("catalogs/categories/tree/add/", views.catalog_inline_save, {"catalog": "categories"}, name="category-tree-create"),
@@ -21,14 +30,22 @@ urlpatterns = [
     path("catalogs/categories/<int:parent_pk>/children/add/", views.catalog_item, {"catalog": "categories"}, name="catalog-add-child"),
     path("catalogs/<str:catalog>/add/", views.catalog_item, name="catalog-create"),
     path("catalogs/<str:catalog>/<int:pk>/edit/", views.catalog_item, name="catalog-edit"),
+    path("catalogs/<str:catalog>/<int:pk>/delete/", views.catalog_delete, name="catalog-delete"),
     path("plans/", plan_views.plan_list, name="plan-list"),
     path("plans/add/", plan_views.plan_create, name="plan-create"),
     path("plans/<int:rule_pk>/edit/", plan_views.plan_edit, name="plan-edit"),
     path("plans/<int:rule_pk>/stop/", plan_views.plan_stop, name="plan-stop"),
     path("plans/<int:rule_pk>/<str:slot>/confirm/", plan_views.plan_confirm, name="plan-confirm"),
     path("plans/<int:rule_pk>/<str:slot>/skip/", plan_views.plan_skip, name="plan-skip"),
+    path("plans/<int:rule_pk>/<str:slot>/move/", plan_views.plan_reschedule, name="plan-reschedule"),
     path("calendar/", plan_views.calendar, name="calendar"),
-    path("reports/", views.report, name="report"),
-    path("members/", views.members, name="members"),
-    path("members/add/", views.member_create, name="member-create"),
+    path("reports/", report_views.report, name="report"),
+    path("limits/", report_views.limits, name="limits"),
+    path("limits/add/", report_views.limit_edit, name="limit-create"),
+    path("limits/<int:pk>/edit/", report_views.limit_edit, name="limit-edit"),
+    path("limits/<int:pk>/delete/", report_views.limit_delete, name="limit-delete"),
+    path("members/", member_views.members, name="members"),
+    path("members/add/", member_views.member_create, name="member-create"),
+    path("members/<int:pk>/access/", member_views.member_access, name="member-access"),
+    path("members/<int:pk>/password/", member_views.member_password, name="member-password"),
 ]

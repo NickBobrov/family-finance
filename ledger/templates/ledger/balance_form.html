@@ -1,0 +1,25 @@
+{% extends "ledger/base.html" %}
+{% load static %}
+{% block title %}Сверить остаток · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>{% if reading.tracked %}Сверить остаток{% else %}Указать остаток{% endif %}</h1>
+    <p><strong>{{ method.name }}</strong></p>
+    {% if reading.tracked %}
+      <p class="muted">{% if reading.limit is not None %}Доступно по расчёту{% else %}Расчётный остаток{% endif %} {{ reading.available|floatformat:"2g" }} ₽.</p>
+    {% endif %}
+    <p class="muted">Укажите сумму на текущий момент. Уже внесённые сегодня операции будут учтены при сверке.</p>
+    <form class="form-stack" method="post" data-save-operation>
+      {% csrf_token %}
+      <p class="notice notice-conflict" role="alert" data-save-error hidden></p>
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Сохранить</button>
+        <a class="button button-quiet" href="{% url 'ledger:balances' %}">К остаткам</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script type="module" src="{% static 'ledger/operation-form.js' %}"></script>
+{% endblock %}

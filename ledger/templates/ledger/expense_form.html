@@ -1,10 +1,15 @@
 {% extends "ledger/base.html" %}
+{% load static %}
 {% block title %}{{ title }} · Семейный бюджет{% endblock %}
 {% block content %}
   <section class="panel form-panel">
     <h1>{{ title }}</h1>
     {% if item %}
       <p class="muted">{{ item.rule.title }} · {{ item.date|date:"j E Y" }}</p>
+    {% endif %}
+    {% if purchase %}
+      <p class="muted">Покупка от {{ purchase.date|date:"j E Y" }} · {{ purchase.classification }} · {{ purchase.amount|floatformat:"2g" }} ₽</p>
+      {% if remaining != None %}<p class="muted">Остаток к возврату {{ remaining|floatformat:"2g" }} ₽</p>{% endif %}
     {% endif %}
     {% if latest %}
       <div class="notice notice-conflict" role="alert">
@@ -20,8 +25,9 @@
     {% elif gone %}
       <p class="notice notice-conflict" role="alert">Эта операция уже удалена. Введённые данные показаны ниже.</p>
     {% endif %}
-    <form class="form-stack" method="post">
+    <form class="form-stack" method="post"{% if not gone %} data-save-operation{% endif %}>
       {% csrf_token %}
+      <p class="notice notice-conflict" role="alert" data-save-error hidden></p>
       <input type="hidden" name="operation_kind" value="{{ form.kind }}">
       {% include "ledger/form_fields.html" %}
       <div class="form-actions">
@@ -33,4 +39,5 @@
 {% endblock %}
 {% block scripts %}
   {% if form.category %}{% include "ledger/category_picker.html" %}{% endif %}
+  <script type="module" src="{% static 'ledger/operation-form.js' %}"></script>
 {% endblock %}

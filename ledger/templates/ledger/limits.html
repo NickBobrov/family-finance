@@ -1,0 +1,49 @@
+{% extends "ledger/base.html" %}
+{% block title %}Лимиты · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>Лимиты по категориям</h1>
+    <div class="heading-actions">
+      <a class="button button-secondary" href="{% url 'ledger:report' %}">К отчётам</a>
+      {% if can_edit and not form.errors %}<a class="button button-primary" href="{% url 'ledger:limit-create' %}?month={{ month|date:'Y-m' }}">Задать лимит</a>{% endif %}
+    </div>
+  </div>
+  <form class="panel period-filter" method="get" aria-label="Месяц лимитов">
+    {% include "ledger/form_fields.html" %}
+    <button class="button button-secondary" type="submit">Показать</button>
+  </form>
+  {% if rows %}
+    <section class="panel panel-spacing" aria-label="Расходы по категориям">
+      <div class="wide-table">
+        <table class="summary-table limit-table">
+          <thead><tr><th scope="col">Категория</th><th scope="col">План</th><th scope="col">Факт</th><th scope="col">Лимит</th><th scope="col">Остаток</th>{% if can_edit %}<th scope="col">Действия</th>{% endif %}</tr></thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <th scope="row"><a href="{{ row.url }}">{{ row.category.name }}</a></th>
+                <td>{{ row.plan|floatformat:"2g" }} ₽</td>
+                <td>{{ row.actual|floatformat:"2g" }} ₽</td>
+                {% if row.limit %}
+                  <td>{{ row.limit.amount|floatformat:"2g" }} ₽</td>
+                  <td{% if row.remaining < 0 %} class="text-danger"{% endif %}>{{ row.remaining|floatformat:"2g" }} ₽{% if row.remaining < 0 %}<small>Превышение</small>{% endif %}</td>
+                {% else %}
+                  <td>—</td><td>—</td>
+                {% endif %}
+                {% if can_edit %}
+                  <td class="limit-actions">
+                    {% if row.limit %}
+                      <a class="text-action" href="{% url 'ledger:limit-edit' row.limit.pk %}">Изменить</a>
+                      <form method="post" action="{% url 'ledger:limit-delete' row.limit.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ row.limit.version }}"><button class="button button-quiet text-danger" type="submit">Удалить</button></form>
+                    {% else %}
+                      <a class="text-action" href="{% url 'ledger:limit-create' %}?month={{ month|date:'Y-m' }}&amp;category={{ row.category.pk }}">Задать</a>
+                    {% endif %}
+                  </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

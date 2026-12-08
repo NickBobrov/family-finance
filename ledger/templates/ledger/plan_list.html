@@ -3,12 +3,22 @@
 {% block content %}
   <div class="page-heading">
     <h1>Планы</h1>
-    <a class="button button-primary" href="{% url 'ledger:plan-create' %}">Добавить плановую операцию</a>
+    {% if can_edit %}<a class="button button-primary" href="{% url 'ledger:plan-create' %}">Добавить плановую операцию</a>{% endif %}
   </div>
   {% include "ledger/period_filter.html" %}
   <section class="panel panel-spacing">
     <h2>Ожидают подтверждения</h2>
-    {% if not form.errors %}{% include "ledger/plan_items.html" %}{% endif %}
+    {% if not form.errors %}
+      {% if items %}
+        {% for title, group in groups %}
+          {% if group %}
+            <div class="panel-spacing"><h3>{{ title }}</h3>{% include "ledger/plan_items.html" with items=group %}</div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <p class="empty-state">За этот период плановых операций нет.</p>
+      {% endif %}
+    {% endif %}
   </section>
   <section class="panel panel-spacing">
     <h2>Действующие правила</h2>
@@ -20,14 +30,24 @@
             <p class="expense-comment">{{ rule.get_frequency_display }} · с {{ rule.start_date|date:"j E Y" }}{% if rule.end_date %} по {{ rule.end_date|date:"j E Y" }}{% endif %}</p>
           </div>
           <strong class="planned-amount">{{ rule.amount|floatformat:"2g" }} ₽</strong>
-          <div class="scheduled-actions">
+          {% if can_edit %}<div class="scheduled-actions">
             <a class="text-action" href="{% url 'ledger:plan-edit' rule.pk %}">Изменить</a>
             <a class="text-action text-danger" href="{% url 'ledger:plan-stop' rule.pk %}">Остановить</a>
-          </div>
+          </div>{% endif %}
         </li>
       {% empty %}
         <li class="empty-state">Действующих правил пока нет.</li>
       {% endfor %}
     </ul>
   </section>
+  {% if ended_rules %}
+    <section class="panel panel-spacing">
+      <h2>Завершённые правила</h2>
+      <ul class="record-list member-list">
+        {% for rule in ended_rules %}
+          <li><strong>{{ rule.title }}</strong><span>Завершено {{ rule.end_date|date:"j E Y" }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 {% endblock %}

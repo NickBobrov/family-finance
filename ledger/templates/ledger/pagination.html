@@ -1,0 +1,7 @@
+{% if page.has_other_pages %}
+  <nav class="pagination panel-spacing" aria-label="Страницы списка">
+    {% if page.has_previous %}<a class="button button-quiet" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page.previous_page_number }}">Назад</a>{% endif %}
+    <span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="button button-quiet" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}page={{ page.next_page_number }}">Вперёд</a>{% endif %}
+  </nav>
+{% endif %}

@@ -1,0 +1,16 @@
+{% extends "ledger/base.html" %}
+{% block title %}Лимит категории · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>Лимит категории</h1>
+    <p class="muted">{{ month|date:"F Y" }}</p>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Сохранить</button>
+        <a class="button button-quiet" href="{{ back_url }}">Отмена</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

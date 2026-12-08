@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Семейный бюджет{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'ledger/style.css' %}">
+  <link rel="stylesheet" href="{% static 'ledger/style.css' %}?v=inline-confirmation">
 </head>
 <body>
   <header class="site-header">
@@ -18,11 +18,13 @@
         {% block navigation %}
           <nav class="site-nav" aria-label="Основная навигация">
             <a href="{% url 'ledger:expense-list' %}"{% if request.resolver_match.url_name == 'expense-list' %} aria-current="page"{% endif %}>Журнал</a>
+            <a href="{% url 'ledger:balances' %}"{% if request.resolver_match.url_name == 'balances' %} aria-current="page"{% endif %}>Остатки</a>
             <a href="{% url 'ledger:plan-list' %}"{% if request.resolver_match.url_name == 'plan-list' %} aria-current="page"{% endif %}>Планы</a>
             <a href="{% url 'ledger:calendar' %}"{% if request.resolver_match.url_name == 'calendar' %} aria-current="page"{% endif %}>Календарь</a>
             <a href="{% url 'ledger:report' %}"{% if request.resolver_match.url_name == 'report' %} aria-current="page"{% endif %}>Отчёты</a>
             <a href="{% url 'ledger:catalogs' %}"{% if request.resolver_match.url_name == 'catalogs' %} aria-current="page"{% elif catalog %} aria-current="location"{% endif %}>Справочники</a>
-            <a href="{% url 'ledger:members' %}"{% if request.resolver_match.url_name == 'members' %} aria-current="page"{% endif %}>Участники</a>
+            <a href="{% url 'ledger:history' %}"{% if request.resolver_match.url_name == 'history' %} aria-current="page"{% endif %}>История</a>
+            {% if can_admin %}<a href="{% url 'ledger:members' %}"{% if request.resolver_match.url_name == 'members' %} aria-current="page"{% endif %}>Участники</a>{% endif %}
           </nav>
         {% endblock %}
         <form class="account" method="post" action="{% url 'logout' %}">

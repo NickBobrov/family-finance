@@ -1,0 +1,35 @@
+{% extends "ledger/base.html" %}
+{% block title %}История · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>История изменений</h1>
+    <a class="button button-secondary" href="{% url 'ledger:expense-list' %}{% if filters.date %}?date={{ filters.date }}{% endif %}">К журналу</a>
+  </div>
+  {% if filters.date or filters.operation %}
+    <p>{% if filters.date %}День {{ filters.date }}{% endif %}{% if filters.operation %}Операция №{{ filters.operation }}{% endif %} · <a href="{% url 'ledger:history' %}">Показать всю историю</a></p>
+  {% endif %}
+  <section class="panel" aria-label="Записи истории">
+    <ul class="record-list member-list audit-list">
+      {% for event in events %}
+        <li>
+          <div>
+            <strong>{{ event.get_action_display }}</strong>{% if event.subject %} · {{ event.subject }}{% endif %}
+            <p class="expense-comment">{{ event.actor.get_username|default:"Система" }} · {{ event.created_at|date:"j E Y H:i" }}{% if event.day %} · День {{ event.day|date:"j E Y" }}{% endif %}</p>
+          </div>
+          {% if event.before or event.after %}
+            <details class="audit-values">
+              <summary>Подробности</summary>
+              <div class="catalog-grid">
+                {% if event.before %}<div><h3>До изменения</h3><dl class="details">{% for label, value in event.before.items %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></div>{% endif %}
+                {% if event.after %}<div><h3>После изменения</h3><dl class="details">{% for label, value in event.after.items %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></div>{% endif %}
+              </div>
+            </details>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li>Записей в истории пока нет.</li>
+      {% endfor %}
+    </ul>
+    {% include "ledger/pagination.html" with page=events %}
+  </section>
+{% endblock %}

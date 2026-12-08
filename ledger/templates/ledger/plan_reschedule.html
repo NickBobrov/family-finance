@@ -1,0 +1,16 @@
+{% extends "ledger/base.html" %}
+{% block title %}Перенести плановый срок · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>Перенести плановый срок</h1>
+    <p class="muted">{{ item.rule.title }} · {{ item.date|date:"j E Y" }} · {{ item.rule.amount|floatformat:"2g" }} ₽</p>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Перенести</button>
+        <a class="button button-quiet" href="{% url 'ledger:plan-list' %}">Отмена</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

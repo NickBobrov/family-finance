@@ -10,9 +10,11 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
-from .business_calendar import is_workday, previous_workday
+from .business_calendar import is_workday, next_workday, previous_workday
 from .members import FAMILY_GROUP
-from .models import Category, IncomeType, Operation, PaymentMethod, Plan, PlanOutcome, PlanRule
+from .models import (
+    Category, FamilyMember, IncomeType, Operation, PaymentBalance, PaymentMethod, Plan, PlanOutcome, PlanRule,
+)
 from .planning import planned_operations
 
 
@@ -24,6 +26,7 @@ class BudgetMvpTests(TestCase):
         cls.member = users.create_user(username="family-member")
         cls.other = users.create_user(username="other-member")
         group.user_set.add(cls.member, cls.other)
+        FamilyMember.objects.bulk_create([FamilyMember(user=member, role=FamilyMember.Role.ADMIN) for member in (cls.member, cls.other)])
         cls.food = Category.objects.get(parent__name="Продукты", name="Пятёрочка")
         cls.cash = PaymentMethod.objects.get(name="Наличные RUB")
         cls.salary = IncomeType.objects.get(name="Зарплата")
@@ -64,7 +67,7 @@ class BudgetMvpTests(TestCase):
         self.assertRedirects(income, "/?date=2026-12-04")
         Operation.objects.create(date=date(2026, 12, 4), amount="5000", category=self.food, payment_method=self.cash)
         self.rule()
-        with patch("ledger.views.timezone.localdate", return_value=date(2026, 12, 4)):
+        with patch("ledger.journal_views.timezone.localdate", return_value=date(2026, 12, 4)):
             refund = self.client.post(reverse("ledger:refund-create"), self.confirm_fields(
                 date="2026-11-19", amount="300"
             ))
@@ -103,22 +106,66 @@ class BudgetMvpTests(TestCase):
         ])
 
     def test_missing_month_day_and_working_saturday(self):
-        self.rule(frequency="monthly", start_date=date(2024, 5, 1), month_days=[30, 31], previous_workday=True)
+        rule = self.rule(
+            frequency="monthly", start_date=date(2024, 5, 1), month_days=[30, 31],
+            workday_shift=PlanRule.WorkdayShift.PREVIOUS,
+        )
         items = planned_operations(date(2024, 6, 28), date(2024, 6, 28))
         self.assertEqual([item.slot for item in items], ["2024-06-30", "2024-06-31"])
         self.assertTrue(all(item.calendar_verified for item in items))
         self.assertTrue(is_workday(date(2027, 2, 20)))
         self.assertEqual(previous_workday(date(2027, 2, 22)), (date(2027, 2, 20), True))
         self.assertEqual(previous_workday(date(2026, 1, 9)), (date(2025, 12, 30), True))
+        self.assertEqual(next_workday(date(2027, 2, 20)), (date(2027, 2, 20), True))
+        rule.workday_shift = PlanRule.WorkdayShift.NEXT
+        rule.save(update_fields=["workday_shift"])
+        items = planned_operations(date(2024, 6, 28), date(2024, 7, 1))
+        self.assertEqual([(item.slot, item.date) for item in items], [
+            ("2024-06-31", date(2024, 6, 28)), ("2024-06-30", date(2024, 7, 1)),
+        ])
 
     def test_salary_rule_uses_the_production_calendar(self):
-        self.assertRedirects(self.client.post(reverse("ledger:plan-create"), {
+        fields = {
             "title": "Моя зарплата", "kind": "income", "income_type": self.salary.pk,
             "amount": "5500", "frequency": "monthly", "month_days": "10, 25",
-            "start_date": "2026-10-01", "submission_id": uuid.uuid4(),
-        }), reverse("ledger:plan-list"))
-        items = planned_operations(date(2026, 10, 1), date(2026, 10, 31))
+            "start_date": "2026-10-01",
+        }
+        self.assertRedirects(self.client.post(
+            reverse("ledger:plan-create"), {**fields, "submission_id": uuid.uuid4()},
+        ), reverse("ledger:plan-list"))
+        period = date(2026, 10, 1), date(2026, 10, 31)
+        items = planned_operations(*period)
         self.assertEqual([item.date.day for item in items], [9, 23])
+
+        with patch("ledger.plan_views.timezone.localdate", return_value=period[0]):
+            self.assertRedirects(self.client.post(
+                reverse("ledger:plan-edit", args=[items[0].rule.pk]),
+                {**fields, "workday_shift": PlanRule.WorkdayShift.NEXT},
+            ), reverse("ledger:plan-list"))
+        self.assertEqual([item.date.day for item in planned_operations(*period)], [12, 26])
+
+    def test_next_workday_crosses_the_year_and_end_of_the_rule(self):
+        create = reverse("ledger:plan-create")
+        self.assertContains(self.client.get(create), "На следующий рабочий день")
+        self.assertRedirects(self.client.post(create, {
+            "title": "Интернет", "kind": "expense", "amount": "500", "category": self.food.pk,
+            "payment_method": self.cash.pk, "frequency": "monthly", "month_days": "31",
+            "start_date": "2026-12-01", "end_date": "2026-12-31",
+            "workday_shift": PlanRule.WorkdayShift.NEXT, "submission_id": uuid.uuid4(),
+        }), reverse("ledger:plan-list"))
+        nominal = date(2026, 12, 31)
+        due = date(2027, 1, 11)
+        self.assertEqual(planned_operations(nominal, nominal), [])
+        journal = self.client.get(reverse("ledger:expense-list"), {"date": due.isoformat()})
+        calendar = self.client.get(reverse("ledger:calendar"), {"month": "2027-01"})
+        for items in (journal.context["plans"], calendar.context["items"]):
+            self.assertEqual([(item.slot, item.date, item.calendar_verified) for item in items], [
+                (nominal.isoformat(), due, True),
+            ])
+        report = self.client.get(reverse("ledger:report"), {"first": "2027-01-01", "last": "2027-01-31"})
+        self.assertEqual(report.context["comparisons"][1][1], Decimal("500"))
+        confirm = reverse("ledger:plan-confirm", args=[PlanRule.objects.get().pk, nominal.isoformat()])
+        self.assertEqual(self.client.get(confirm).context["form"].initial["date"], due)
 
     def test_confirm_retry_skip_conflict_and_deleted_actual(self):
         rule = self.rule()
@@ -281,6 +328,105 @@ class BudgetMvpTests(TestCase):
                 for other_key, (_, other_record) in catalogs.items():
                     if other_key != key:
                         self.assertNotContains(listing, reverse("ledger:catalog-edit", args=[other_key, other_record.pk]))
+
+    def test_removing_unused_catalog_entries_requires_confirmation(self):
+        root = Category.objects.create(name="Тестовая категория")
+        child = Category.objects.create(name="Тестовая подкатегория", parent=root)
+        payment = PaymentMethod.objects.create(name="Тестовая карта", kind=PaymentMethod.Kind.CREDIT)
+        income = IncomeType.objects.create(name="Тестовый доход")
+        records = (
+            ("categories", child, f"?category={root.pk}#category-{root.pk}"),
+            ("categories", root, ""),
+            ("payments", payment, ""),
+            ("incomes", income, ""),
+        )
+        for catalog, record, anchor in records:
+            with self.subTest(catalog=catalog, name=record.name):
+                listing = reverse("ledger:catalog-list", args=[catalog])
+                remove = reverse("ledger:catalog-delete", args=[catalog, record.pk])
+                self.assertContains(self.client.get(listing), f'action="{remove}"')
+                opened = self.client.get(remove, follow=True)
+                self.assertEqual(opened.request["PATH_INFO"], listing)
+                self.assertEqual(opened.context["delete_target"], record.pk)
+                self.assertContains(opened, "Подтвердить удаление")
+                self.assertTrue(type(record).objects.filter(pk=record.pk).exists())
+                revision = {"revision": record.revision}
+                self.assertRedirects(self.client.post(remove, revision), listing + anchor)
+                self.assertFalse(type(record).objects.filter(pk=record.pk).exists())
+                self.assertRedirects(self.client.post(remove, revision), listing)
+
+    def test_catalog_deletion_preserves_categories_plans_and_balances_in_use(self):
+        category_url = reverse("ledger:catalog-delete", args=["categories", self.food.pk])
+        self.assertEqual(self.client.get(category_url, follow=True).context["delete_dependencies"], [])
+        expense = Operation.objects.create(amount="250.50", category=self.food, payment_method=self.cash)
+        self.rule(kind=Operation.Kind.INCOME, category=None, income_type=self.salary)
+        PaymentBalance.objects.create(
+            payment_method=self.cash, starts_on=date(2026, 12, 8), opening_amount="2000.00",
+        )
+
+        for catalog, record, context in (
+            ("categories", self.food, "Операции в журнале"),
+            ("categories", self.food.parent, "Подкатегории"),
+            ("incomes", self.salary, "Плановые правила"),
+            ("payments", self.cash, "Остатки"),
+        ):
+            with self.subTest(catalog=catalog, context=context):
+                remove = reverse("ledger:catalog-delete", args=[catalog, record.pk])
+                blocked = self.client.post(remove, {"revision": record.revision}, HTTP_ACCEPT="application/json")
+                self.assertEqual(blocked.status_code, 409)
+                self.assertIn(context, blocked.json()["dependencies"])
+                preview = self.client.get(remove, HTTP_ACCEPT="application/json")
+                self.assertIn(context, preview.json()["dependencies"])
+                self.assertTrue(type(record).objects.filter(pk=record.pk).exists())
+        payment_url = reverse("ledger:catalog-delete", args=["payments", self.cash.pk])
+        blocked = self.client.post(payment_url, {"revision": self.cash.revision}, follow=True)
+        self.assertEqual(blocked.request["PATH_INFO"], reverse("ledger:catalog-list", args=["payments"]))
+        self.assertIn("Остатки", blocked.context["delete_dependencies"])
+        expense.refresh_from_db()
+        self.assertEqual(expense.category_id, self.food.pk)
+        self.assertEqual(expense.payment_method_id, self.cash.pk)
+
+    def test_catalog_deletion_rechecks_revision_and_permissions(self):
+        record = IncomeType.objects.create(name="Дополнительный доход")
+        remove = reverse("ledger:catalog-delete", args=["incomes", record.pk])
+        opened = self.client.get(remove, follow=True)
+        self.assertContains(opened, record.name)
+        revision = record.revision
+        IncomeType.objects.filter(pk=record.pk).update(name="Доход от продажи вещей")
+        stale = self.client.post(remove, {"revision": revision}, follow=True)
+        self.assertEqual(stale.context["delete_target"], record.pk)
+        self.assertContains(stale, "Доход от продажи вещей")
+        self.assertContains(stale, "Другой участник изменил запись")
+
+        FamilyMember.objects.filter(user=self.other).update(role=FamilyMember.Role.VIEWER)
+        self.client.force_login(self.other)
+        record.refresh_from_db()
+        self.assertEqual(self.client.post(remove, {"revision": record.revision}).status_code, 403)
+        listing = self.client.get(reverse("ledger:catalog-list", args=["incomes"]))
+        self.assertNotContains(listing, remove)
+        self.assertTrue(IncomeType.objects.filter(pk=record.pk).exists())
+
+    def test_inline_catalog_deletion_refreshes_stale_confirmation_and_accepts_retries(self):
+        record = IncomeType.objects.create(name="Временный доход")
+        remove = reverse("ledger:catalog-delete", args=["incomes", record.pk])
+        request = {"HTTP_ACCEPT": "application/json"}
+        response = self.client.get(remove, **request)
+        preview = response.json()
+        self.assertEqual(preview["name"], record.name)
+        self.assertEqual(preview["dependencies"], [])
+        self.assertTrue(IncomeType.objects.filter(pk=record.pk).exists())
+
+        IncomeType.objects.filter(pk=record.pk).update(name="Доход после правки")
+        conflict = self.client.post(remove, {"revision": preview["revision"]}, **request)
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.json()["name"], "Доход после правки")
+        self.assertTrue(IncomeType.objects.filter(pk=record.pk).exists())
+        data = {"revision": conflict.json()["revision"]}
+        for expected in ("Запись удалена.", "Запись уже удалена."):
+            result = self.client.post(remove, data, **request)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json(), {"deleted": True, "message": expected})
+        self.assertFalse(IncomeType.objects.filter(pk=record.pk).exists())
 
     def test_catalog_search_finds_subcategory_with_its_parent_and_preserves_return(self):
         catalog_url = reverse("ledger:catalog-list", args=["categories"])

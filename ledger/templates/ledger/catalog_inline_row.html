@@ -1,30 +1,50 @@
-<form class="catalog-inline-form" method="post" action="{% url 'ledger:catalog-edit' catalog item.pk %}{% if query %}?q={{ query|urlencode }}{% endif %}" data-inline-save="{% url 'ledger:catalog-inline-edit' catalog item.pk %}">
+<form class="catalog-inline-form" method="post"{% if can_edit %} action="{% url 'ledger:catalog-edit' catalog item.pk %}{% if query %}?q={{ query|urlencode }}{% endif %}" data-inline-save="{% url 'ledger:catalog-inline-edit' catalog item.pk %}{% if query %}?q={{ query|urlencode }}{% endif %}"{% endif %}>
   {% csrf_token %}
   <input type="hidden" name="revision" value="{{ item.revision }}">
   <div class="catalog-inline-controls">
     <div class="field catalog-inline-name">
       <label class="visually-hidden" for="catalog-name-{{ item.pk }}">{% if item.parent_id %}Название подкатегории{% else %}{{ definition.name_label }}{% endif %}</label>
-      <input id="catalog-name-{{ item.pk }}" type="text" name="name" value="{{ item.name }}" maxlength="100" required enterkeyhint="done" data-inline-field>
+      <input id="catalog-name-{{ item.pk }}" type="text" name="name" value="{{ item.name }}" maxlength="100" required enterkeyhint="done" data-inline-field{% if not can_edit %} readonly{% endif %}>
       {% if catalog == 'incomes' and item.previous_workday %}<span class="catalog-meta">Перенос на предыдущий рабочий день</span>{% endif %}
     </div>
     {% if definition.kinds %}{% include "ledger/catalog_inline_kind.html" %}{% endif %}
     <span class="catalog-status" data-inline-hidden{% if item.active %} hidden{% endif %}>{% if catalog == 'categories' %}Скрыта{% else %}Скрыто{% endif %}</span>
-    {% if item.parent_id %}
-      <details class="catalog-inline-options" data-inline-options>
-        <summary aria-label="Перенести подкатегорию" title="Перенести подкатегорию"><span aria-hidden="true">⋯</span></summary>
-        <div class="catalog-inline-settings">
-          <div class="field">
-            <label for="category-parent-{{ item.pk }}">Основная категория</label>
-            <select id="category-parent-{{ item.pk }}" name="parent" data-inline-field>
-              {% for root in roots %}
-                <option value="{{ root.pk }}"{% if root.pk == item.parent_id %} selected{% endif %}>{{ root.name }}</option>
-              {% endfor %}
-            </select>
-          </div>
+    {% if can_edit %}
+      <details class="catalog-inline-options" data-inline-options{% if item.pk == delete_target %} open{% endif %}>
+        <summary aria-label="Действия с записью" title="Действия с записью"><span aria-hidden="true">⋯</span></summary>
+        <div class="catalog-inline-settings{% if item.parent_id %} catalog-inline-settings-with-parent{% endif %}">
+          {% if item.parent_id %}
+            <div class="field">
+              <label for="category-parent-{{ item.pk }}">Перенести в категорию</label>
+              <select id="category-parent-{{ item.pk }}" name="parent" data-inline-field>
+                {% for root in roots %}
+                  <option value="{{ root.pk }}"{% if root.pk == item.parent_id %} selected{% endif %}>{{ root.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+          <details class="catalog-inline-removal" data-delete-confirmation{% if item.pk == delete_target %} open{% endif %}>
+            <summary class="catalog-inline-delete">
+              <span class="catalog-delete-start text-danger">Удалить</span>
+              <span class="catalog-delete-cancel">Отмена</span>
+            </summary>
+            <p class="catalog-delete-name">Удалить <strong data-delete-name>{{ item }}</strong>?</p>
+            <p class="catalog-delete-message" role="status" data-delete-message{% if item.pk != delete_target or not delete_dependencies %} hidden{% endif %}>{% if item.pk == delete_target and delete_dependencies %}Запись используется в других данных.{% endif %}</p>
+            <ul data-delete-dependencies{% if item.pk != delete_target or not delete_dependencies %} hidden{% endif %}>
+              {% if item.pk == delete_target %}{% for dependency in delete_dependencies %}<li>{{ dependency }}</li>{% endfor %}{% endif %}
+            </ul>
+            <button type="submit" class="button button-danger" name="confirm_delete" form="catalog-delete-{{ item.pk }}"{% if item.pk == delete_target and delete_dependencies %} hidden{% endif %}>Подтвердить удаление</button>
+          </details>
         </div>
       </details>
     {% endif %}
-    <button class="button button-quiet catalog-inline-submit" type="submit">Сохранить</button>
+    {% if can_edit %}<button class="button button-quiet catalog-inline-submit" type="submit">Сохранить</button>{% endif %}
   </div>
   <p class="catalog-inline-error" role="alert" data-inline-error hidden></p>
 </form>
+{% if can_edit %}
+  <form id="catalog-delete-{{ item.pk }}" method="post" action="{% url 'ledger:catalog-delete' catalog item.pk %}{% if query %}?q={{ query|urlencode }}{% endif %}" data-delete-form hidden>
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ item.revision }}">
+  </form>
+{% endif %}

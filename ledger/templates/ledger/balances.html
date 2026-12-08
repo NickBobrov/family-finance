@@ -1,0 +1,83 @@
+{% extends "ledger/base.html" %}
+{% block title %}Остатки · Семейный бюджет{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>Остатки</h1>
+    {% if can_edit %}
+      <div class="heading-actions">
+        {% if method_count > 1 %}<a class="button button-primary" href="{% url 'ledger:transfer-create' %}">Перевести</a>{% endif %}
+        <a class="button button-secondary" href="{% url 'ledger:catalog-list' 'payments' %}">Платёжные средства</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if tracked_count %}
+    <div class="report-totals">
+      <section class="panel report-total"><h2>Собственные средства</h2><p>{{ own_total|floatformat:"2g" }} ₽</p></section>
+      <section class="panel report-total"><h2>Доступный кредит</h2><p>{{ credit_total|floatformat:"2g" }} ₽</p></section>
+      <section class="panel report-total"><h2>Долг по кредиткам</h2><p>{{ debt_total|floatformat:"2g" }} ₽</p></section>
+    </div>
+    {% if tracked_count < method_count %}<p class="muted">Остатки указаны для {{ tracked_count }} из {{ method_count }} средств.</p>{% endif %}
+  {% endif %}
+
+  {% for group in groups %}
+    <section class="panel panel-spacing" aria-labelledby="balance-group-{{ forloop.counter }}">
+      <div class="balance-group-heading">
+        <h2 id="balance-group-{{ forloop.counter }}">{{ group.title }}</h2>
+        {% if group.show_subtotal %}<strong>{{ group.subtotal|floatformat:"2g" }} ₽</strong>{% endif %}
+      </div>
+      <ul class="record-list balance-methods">
+        {% for row in group.rows %}
+          <li>
+            <strong>{{ row.method.name }}</strong>
+            <div class="balance-readout">
+              {% if row.tracked %}
+                {% if row.limit is not None %}<small>Доступно</small>{% endif %}
+                <strong{% if row.available < 0 %} class="text-danger"{% endif %}>{{ row.available|floatformat:"2g" }} ₽</strong>
+                {% if row.limit is not None %}
+                  <small>Долг {{ row.debt|floatformat:"2g" }} ₽ · Лимит {{ row.limit|floatformat:"2g" }} ₽</small>
+                {% endif %}
+              {% else %}
+                <span>Остаток не указан</span>
+              {% endif %}
+            </div>
+            {% if can_edit %}
+              <div class="balance-actions">
+                <a class="text-action" href="{% url 'ledger:balance-set' row.method.pk %}">{% if row.tracked %}Сверить{% else %}Указать остаток{% endif %}</a>
+                {% if row.tracked and row.debt > 0 and method_count > 1 %}
+                  <a class="text-action" href="{% url 'ledger:transfer-create' %}?to={{ row.method.pk }}">Погасить</a>
+                {% endif %}
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% empty %}
+    <p class="panel empty-state">Добавьте карту или наличные в справочник платёжных средств.</p>
+  {% endfor %}
+
+  {% if transfers %}
+    <section class="panel panel-spacing" aria-labelledby="transfer-heading">
+      <h2 id="transfer-heading">Переводы между своими средствами</h2>
+      <ul class="record-list">
+        {% for transfer in transfers %}
+          <li>
+            <div>
+              <strong>{{ transfer.source }} → {{ transfer.destination }}</strong>
+              <p class="expense-comment">{{ transfer.date|date:"j E Y" }}{% if transfer.comment %} · {{ transfer.comment }}{% endif %}</p>
+            </div>
+            <div class="balance-transfer-actions">
+              <strong>{{ transfer.amount|floatformat:"2g" }} ₽</strong>
+              {% if can_edit and not transfer.day_closed %}
+                <a class="text-action" href="{% url 'ledger:transfer-edit' transfer.pk %}">Изменить</a>
+                <a class="text-action text-danger" href="{% url 'ledger:transfer-delete' transfer.pk %}">Удалить</a>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      {% include "ledger/pagination.html" with page=transfers %}
+    </section>
+  {% endif %}
+{% endblock %}

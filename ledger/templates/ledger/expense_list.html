@@ -4,27 +4,46 @@
   <div class="page-heading">
     <h1>Журнал</h1>
     <div class="heading-actions">
-      <a class="button button-primary" href="{% url 'ledger:expense-create' %}?date={{ day|date:'Y-m-d' }}">Добавить расход</a>
-      <a class="button button-secondary" href="{% url 'ledger:income-create' %}?date={{ day|date:'Y-m-d' }}">Добавить доход</a>
-      <a class="button button-secondary" href="{% url 'ledger:refund-create' %}">Возврат</a>
+      {% if can_edit %}
+        {% if not day_closed %}
+          <a class="button button-primary" href="{% url 'ledger:expense-create' %}?date={{ day|date:'Y-m-d' }}">Добавить расход</a>
+          <a class="button button-secondary" href="{% url 'ledger:income-create' %}?date={{ day|date:'Y-m-d' }}">Добавить доход</a>
+        {% endif %}
+        <a class="button button-secondary" href="{% url 'ledger:refund-create' %}">Возврат</a>
+      {% endif %}
+      {% if valid %}<a class="button button-secondary" href="{{ export_url }}">Скачать CSV</a>{% endif %}
     </div>
   </div>
 
   <div class="journal-overview">
     <section class="daily-total" aria-labelledby="daily-total-label">
-      <h2 id="daily-total-label">Расходы за день</h2>
+      <h2 id="daily-total-label">Расходы {% if single_day %}за день{% else %}за период{% endif %}</h2>
       <p class="daily-amount">{{ total|floatformat:"2g" }} <span>₽</span></p>
-      <p class="daily-date"><time datetime="{{ day|date:'Y-m-d' }}">{{ day|date:"j E Y" }}</time></p>
+      <p class="daily-date">{{ first|date:"j E Y" }}{% if first != last %} — {{ last|date:"j E Y" }}{% endif %}</p>
     </section>
-    <form class="panel date-filter" method="get" aria-label="Выбор дня">
-      <div class="field">
-        {{ date_form.date.label_tag }}
-        {{ date_form.date }}
-        {{ date_form.date.errors }}
+    <form class="panel journal-filter" method="get" aria-label="Фильтры журнала">
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        <button class="button button-secondary" type="submit">Показать</button>
+        <a class="button button-quiet" href="{% url 'ledger:expense-list' %}">Сегодня</a>
       </div>
-      <button class="button button-secondary" type="submit">Показать</button>
     </form>
   </div>
+
+  {% if single_day %}
+    <div class="day-controls">
+      <strong>{% if day_closed %}День закрыт{% else %}День открыт{% endif %}</strong>
+      <a class="text-action" href="{% url 'ledger:history' %}?date={{ day|date:'Y-m-d' }}">История дня</a>
+      {% if can_admin %}
+        <form method="post" action="{% url 'ledger:day-status' %}">
+          {% csrf_token %}
+          <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+          {% if day_closed %}<button class="button button-secondary" name="action" value="open" type="submit">Открыть для исправлений</button>
+          {% else %}<button class="button button-secondary" name="action" value="close" type="submit">Закрыть день</button>{% endif %}
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
 
   <section class="panel ledger-panel" aria-labelledby="ledger-heading">
     <h2 id="ledger-heading">Журнал операций</h2>
@@ -40,24 +59,37 @@
         </thead>
         <tbody>
           {% for operation in operations %}
-            <tr>
+            <tr id="operation-{{ operation.pk }}">
               <td class="expense-category">
                 <span class="operation-kind{% if operation.kind != 'expense' %} kind-credit{% endif %}">{{ operation.get_kind_display }}</span>
                 <strong>{{ operation.classification }}</strong>
+                {% if not single_day %}<p class="expense-comment">{{ operation.date|date:"j E Y" }}{% if operation.day_closed %} · День закрыт{% endif %}</p>{% endif %}
                 {% if operation.comment %}<p class="expense-comment">{{ operation.comment }}</p>{% endif %}
+                {% if operation.purchase %}<a class="text-action" href="{% url 'ledger:expense-list' %}?date={{ operation.purchase.date|date:'Y-m-d' }}#operation-{{ operation.purchase_id }}">Исходная покупка</a>{% endif %}
+                {% if operation.refunds.all %}
+                  <details class="linked-refunds">
+                    <summary>Возвраты по покупке</summary>
+                    <ul>{% for refund in operation.refunds.all %}<li><a href="{% url 'ledger:expense-list' %}?date={{ refund.date|date:'Y-m-d' }}#operation-{{ refund.pk }}">{{ refund.date|date:"j E Y" }}</a> · {{ refund.amount|floatformat:"2g" }} ₽</li>{% endfor %}</ul>
+                  </details>
+                {% endif %}
               </td>
               <td class="expense-method">{{ operation.payment_method|default:"—" }}</td>
               <td class="money expense-amount{% if operation.kind != 'expense' %} kind-credit{% endif %}">{% if operation.kind == 'expense' %}−{% else %}+{% endif %}{{ operation.amount|floatformat:"2g" }} ₽</td>
               <td class="table-actions expense-actions">
-                <a class="text-action" href="{% url 'ledger:expense-edit' operation.pk %}">Изменить</a>
-                <a class="text-action text-danger" href="{% url 'ledger:expense-delete' operation.pk %}">Удалить</a>
+                {% if can_edit and not operation.day_closed %}
+                  <a class="text-action" href="{% url 'ledger:expense-edit' operation.pk %}">Изменить</a>
+                  <a class="text-action text-danger" href="{% url 'ledger:expense-delete' operation.pk %}">Удалить</a>
+                {% endif %}
+                {% if can_edit and operation.kind == 'expense' %}<a class="text-action" href="{% url 'ledger:refund-purchase' operation.pk %}">Оформить возврат</a>{% endif %}
+                <a class="text-action" href="{% url 'ledger:history' %}?operation={{ operation.pk }}">История</a>
               </td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
+      {% include "ledger/pagination.html" with page=operations %}
     {% else %}
-      <p class="empty-state">За этот день фактических операций пока нет.</p>
+      <p class="empty-state">{% if valid %}За выбранный период операций по этим фильтрам нет.{% else %}Проверьте даты и фильтры журнала.{% endif %}</p>
     {% endif %}
   </section>
   {% if plans %}

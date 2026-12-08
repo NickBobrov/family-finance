@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY manage.py .
 COPY family_finance family_finance
 COPY ledger ledger
+COPY scripts scripts
 RUN DJANGO_DEBUG=1 python manage.py collectstatic --noinput
 
 EXPOSE 8000

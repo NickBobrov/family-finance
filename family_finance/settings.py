@@ -47,6 +47,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "family_finance.context_processors.app_version",
+                "family_finance.context_processors.budget_permissions",
             ],
         },
     },
@@ -62,6 +63,9 @@ DATABASES = {
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
     },
 }
+
+if test_database := os.environ.get("POSTGRES_TEST_DB"):
+    DATABASES["default"]["TEST"] = {"NAME": test_database}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

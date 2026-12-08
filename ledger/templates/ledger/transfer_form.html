@@ -1,0 +1,36 @@
+{% extends "ledger/base.html" %}
+{% load static %}
+{% block title %}{{ title }} · Семейный бюджет{% endblock %}
+{% block content %}
+  <section class="panel form-panel">
+    <h1>{{ title }}</h1>
+    {% if gone %}
+      <p class="notice notice-conflict" role="alert">Этот перевод уже удалён.</p>
+    {% elif conflict %}
+      <p class="notice notice-conflict" role="alert">Другой участник изменил перевод. Сверьте его перед повторным сохранением.</p>
+    {% endif %}
+    {% if record and remove or record and conflict %}
+      <dl class="details">
+        <dt>Дата</dt><dd>{{ record.date|date:"j E Y" }}</dd>
+        <dt>Откуда</dt><dd>{{ record.source }}</dd>
+        <dt>Куда</dt><dd>{{ record.destination }}</dd>
+        <dt>Сумма</dt><dd>{{ record.amount|floatformat:"2g" }} ₽</dd>
+      </dl>
+    {% endif %}
+    <form class="form-stack" method="post"{% if not gone %} data-save-operation{% endif %}>
+      {% csrf_token %}
+      <p class="notice notice-conflict" role="alert" data-save-error hidden></p>
+      {% include "ledger/form_fields.html" %}
+      <div class="form-actions">
+        {% if not gone %}
+          {% if remove %}<button class="button button-danger" type="submit">Удалить перевод</button>
+          {% else %}<button class="button button-primary" type="submit">Сохранить</button>{% endif %}
+        {% endif %}
+        <a class="button button-quiet" href="{% url 'ledger:balances' %}">К остаткам</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script type="module" src="{% static 'ledger/operation-form.js' %}"></script>
+{% endblock %}

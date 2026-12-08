@@ -5,11 +5,25 @@
     <h1>Плановая операция</h1>
     <p class="notice notice-conflict" role="alert">{{ message }}</p>
     {% if item %}<p>{{ item.rule.title }} · {{ item.date|date:"j E Y" }}</p>{% endif %}
+    {% if latest_rule %}
+      <h2>Актуальное правило</h2>
+      <dl class="details">
+        <dt>Название</dt><dd>{{ latest_rule.title }}</dd>
+        <dt>Сумма</dt><dd>{{ latest_rule.amount|floatformat:"2g" }} ₽</dd>
+        <dt>Повторение</dt><dd>{{ latest_rule.get_frequency_display }}{% if latest_rule.month_days %} · {{ latest_rule.month_days|join:", " }}{% endif %}</dd>
+        <dt>Перенос с нерабочего дня</dt><dd>{{ latest_rule.get_workday_shift_display }}</dd>
+        <dt>Начало</dt><dd>{{ latest_rule.start_date|date:"j E Y" }}</dd>
+        {% if latest_rule.end_date %}<dt>Окончание</dt><dd>{{ latest_rule.end_date|date:"j E Y" }}</dd>{% endif %}
+        <dt>Назначение</dt><dd>{{ latest_rule.classification }}</dd>
+      </dl>
+      {% if latest_rule.frequency != 'once' %}<a class="text-action" href="{% url 'ledger:plan-edit' latest_rule.pk %}">Открыть актуальное правило</a>{% endif %}
+    {% endif %}
     {% if form.is_bound %}
-      <div class="form-stack">
+      <h2 class="panel-spacing">Введённые данные</h2>
+      <div class="form-stack panel-spacing">
         {% include "ledger/form_fields.html" %}
       </div>
     {% endif %}
-    <a class="button button-secondary" href="{% url 'ledger:plan-list' %}">К планам</a>
+    <a class="button button-secondary panel-spacing" href="{% url 'ledger:plan-list' %}">К планам</a>
   </section>
 {% endblock %}

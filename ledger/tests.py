@@ -12,7 +12,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from .members import FAMILY_GROUP
-from .models import Category, Operation, PaymentMethod
+from .models import Category, FamilyMember, Operation, PaymentMethod
 
 
 class FirstMemberTests(TestCase):
@@ -44,6 +44,7 @@ class BudgetTests(TestCase):
         cls.second = users.create_user(username="second")
         cls.outside = users.create_user(username="outside")
         group.user_set.add(cls.first, cls.second)
+        FamilyMember.objects.bulk_create([FamilyMember(user=member, role=FamilyMember.Role.ADMIN) for member in (cls.first, cls.second)])
         cls.category = Category.objects.get(parent__name="Продукты", name="Пятёрочка")
         cls.payment_method = PaymentMethod.objects.get(name="Наличные RUB")
 
@@ -84,11 +85,11 @@ class BudgetTests(TestCase):
         self.second.groups.clear()
         self.assertEqual(self.second_client.get(url).status_code, 403)
 
-    def test_participant_can_create_another_participant(self):
+    def test_administrator_can_create_another_administrator(self):
         password = "Local-Test-42-pine-forest"
         response = self.client.post(
             reverse("ledger:member-create"),
-            {"username": "newmember", "password1": password, "password2": password},
+            {"username": "newmember", "password1": password, "password2": password, "role": FamilyMember.Role.ADMIN},
         )
         self.assertRedirects(response, reverse("ledger:members"))
         user = get_user_model().objects.get(username="newmember")

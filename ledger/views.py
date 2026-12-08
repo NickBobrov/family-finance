@@ -1,237 +1,24 @@
-import uuid
-from calendar import monthrange
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.auth.models import Group
 from django.db import IntegrityError, transaction
-from django.db.models import F
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from .forms import (
     CATALOG_DUPLICATE_NAME,
     CategoryForm,
-    DayForm,
-    FamilyMemberForm,
     IncomeTypeForm,
-    OperationCreateForm,
-    OperationEditForm,
     PaymentMethodForm,
-    PeriodForm,
-    VersionForm,
 )
-from .members import FAMILY_GROUP, enroll_member, family_required
-from .models import Category, Operation, PaymentMethod
-from .planning import planned_operations
-from .reporting import summarize
-
-NOUNS = {
-    Operation.Kind.EXPENSE: "расход",
-    Operation.Kind.INCOME: "доход",
-    Operation.Kind.REFUND: "возврат",
-}
-
-
-def journal_url(day):
-    return f"{reverse('ledger:expense-list')}?date={day.isoformat()}"
-
-
-def journal_day(query):
-    today = timezone.localdate()
-    form = DayForm(query or None, initial={"date": today})
-    day = form.cleaned_data["date"] if form.is_valid() else today
-    return form, day
-
-
-def operations_with_catalogs():
-    return Operation.objects.select_related("category__parent", "income_type", "payment_method")
-
-
-@never_cache
-@family_required
-@require_safe
-def expense_list(request):
-    date_form, day = journal_day(request.GET)
-    records = list(operations_with_catalogs().filter(date=day))
-    totals = summarize(records)
-    return render(
-        request,
-        "ledger/expense_list.html",
-        {
-            "date_form": date_form,
-            "day": day,
-            "operations": records,
-            "plans": planned_operations(day, day),
-            "total": totals["expenses"],
-            "totals": totals,
-        },
-    )
-
-
-@never_cache
-@family_required
-@require_http_methods(["GET", "POST"])
-def operation_create(request, kind=Operation.Kind.EXPENSE):
-    _, day = journal_day(request.GET)
-    fixed_date = timezone.localdate() if kind == Operation.Kind.REFUND else None
-    if request.method == "POST":
-        form = OperationCreateForm(request.POST, kind=kind, fixed_date=fixed_date)
-        if form.is_valid():
-            record, created = Operation.objects.get_or_create(
-                submission_id=form.cleaned_data["submission_id"],
-                defaults=form.operation_data(),
-            )
-            if created:
-                messages.success(request, "Операция добавлена.")
-            else:
-                messages.info(request, "Эта операция уже была сохранена.")
-            return redirect(journal_url(record.date))
-    else:
-        form = OperationCreateForm(
-            kind=kind,
-            fixed_date=fixed_date,
-            initial={"date": day, "submission_id": uuid.uuid4()},
-        )
-    return render(
-        request,
-        "ledger/expense_form.html",
-        {"form": form, "title": f"Добавить {NOUNS[kind]}", "back_url": journal_url(day)},
-    )
-
-
-@never_cache
-@family_required
-@require_http_methods(["GET", "POST"])
-def expense_edit(request, pk):
-    records = operations_with_catalogs()
-    record = records.filter(pk=pk).first()
-    kind = record.kind if record else request.POST.get("operation_kind", Operation.Kind.EXPENSE)
-    if kind not in NOUNS:
-        kind = Operation.Kind.EXPENSE
-    status = 200
-    latest = None
-
-    if request.method == "GET":
-        if record is None:
-            raise Http404
-        form = OperationEditForm(
-            kind=kind,
-            record=record,
-            initial={
-                "date": record.date,
-                "amount": record.amount,
-                "category": record.category_id,
-                "income_type": record.income_type_id,
-                "payment_method": record.payment_method_id,
-                "comment": record.comment,
-                "version": record.version,
-            },
-        )
-    else:
-        form = OperationEditForm(request.POST, kind=kind, record=record)
-        if record is None:
-            status = 409
-        elif form.is_valid():
-            updated = Operation.objects.filter(pk=pk, version=form.cleaned_data["version"]).update(
-                **form.operation_data(),
-                version=F("version") + 1,
-            )
-            if updated:
-                messages.success(request, "Изменения сохранены.")
-                return redirect(journal_url(form.cleaned_data["date"]))
-
-            latest = records.filter(pk=pk).first()
-            status = 409
-            if latest is not None:
-                retry_data = request.POST.copy()
-                retry_data["version"] = latest.version
-                form = OperationEditForm(retry_data, kind=kind, record=latest)
-            else:
-                record = None
-
-    day = record.date if record is not None else timezone.localdate()
-    return render(
-        request,
-        "ledger/expense_form.html",
-        {
-            "form": form,
-            "title": f"Изменить {NOUNS[kind]}",
-            "back_url": journal_url(day),
-            "latest": latest,
-            "gone": record is None,
-        },
-        status=status,
-    )
-
-
-@never_cache
-@family_required
-@require_http_methods(["GET", "POST"])
-def expense_delete(request, pk):
-    records = operations_with_catalogs()
-    record = records.filter(pk=pk).first()
-    status = 200
-    conflict = False
-
-    if request.method == "GET":
-        if record is None:
-            raise Http404
-        form = VersionForm(initial={"version": record.version})
-    else:
-        form = VersionForm(request.POST)
-        if form.is_valid():
-            with transaction.atomic():
-                current = Operation.objects.select_for_update().filter(pk=pk).first()
-                if current is not None and current.version == form.cleaned_data["version"]:
-                    current.delete()
-                    messages.success(request, "Операция удалена.")
-                    return redirect(journal_url(current.date))
-
-            record = records.filter(pk=pk).first()
-            status = 409
-            conflict = True
-            if record is not None:
-                form = VersionForm(initial={"version": record.version})
-
-    day = record.date if record is not None else timezone.localdate()
-    return render(
-        request,
-        "ledger/expense_delete.html",
-        {
-            "record": record,
-            "form": form,
-            "conflict": conflict,
-            "back_url": journal_url(day),
-        },
-        status=status,
-    )
-
-
-@never_cache
-@family_required
-@require_safe
-def report(request):
-    today = timezone.localdate()
-    initial = {
-        "first": today.replace(day=1),
-        "last": today.replace(day=monthrange(today.year, today.month)[1]),
-    }
-    form = PeriodForm(request.GET or None, initial=initial)
-    if form.is_bound and not form.is_valid():
-        totals = None
-    else:
-        period = form.cleaned_data if form.is_bound else initial
-        totals = summarize(
-            operations_with_catalogs().filter(date__range=(period["first"], period["last"]))
-        )
-    return render(request, "ledger/report.html", {"form": form, "totals": totals})
-
+from .members import EDIT_ROLES, family_edit_required, family_required
+from .models import Category, PaymentBalance, PaymentMethod, PaymentTransfer
 
 CATALOGS = {
     "categories": {
@@ -262,11 +49,13 @@ CATALOGS = {
 }
 
 
-def catalog_list_url(catalog, *, query="", focus=None):
+def catalog_list_url(catalog, *, query="", focus=None, confirm_delete=None):
     url = reverse("ledger:catalog-list", args=[catalog])
     filters = {"q": query} if query else {}
     if focus is not None and catalog == "categories":
         filters["category"] = focus
+    if confirm_delete is not None:
+        filters["confirm_delete"] = confirm_delete
     if filters:
         url += f"?{urlencode(filters)}"
     if focus is not None:
@@ -304,6 +93,12 @@ def catalog_list(request, catalog):
         raise Http404
     query = catalog_query(request)
     words = catalog_search_text(query).split()
+    model = definition["form"]._meta.model
+    confirmation = request.GET.get("confirm_delete", "")
+    target = None
+    if request.family_role in EDIT_ROLES and confirmation.isascii() and confirmation.isdecimal() and len(confirmation) <= 19:
+        target = model.objects.filter(pk=confirmation).first()
+    delete_target = target.pk if target is not None else None
 
     def matches(name):
         normalized = catalog_search_text(name)
@@ -315,16 +110,18 @@ def catalog_list(request, catalog):
         roots = list(Category.objects.filter(parent__isnull=True).prefetch_related("children"))
         items = []
         for category in roots:
-            children = [child for child in category.children.all() if matches(f"{category.name} {child.name}")]
-            if children or matches(category.name):
+            children = [
+                child for child in category.children.all()
+                if child.pk == delete_target or matches(f"{category.name} {child.name}")
+            ]
+            if children or category.pk == delete_target or matches(category.name):
                 items.append({
                     "category": category,
                     "children": children,
                     "expanded": bool(query) or str(category.pk) == expanded_category,
                 })
     else:
-        model = definition["form"]._meta.model
-        items = [item for item in model.objects.all() if matches(item.name)]
+        items = [item for item in model.objects.all() if item.pk == delete_target or matches(item.name)]
 
     return render(request, "ledger/catalog_list.html", {
         "catalog": catalog,
@@ -333,6 +130,8 @@ def catalog_list(request, catalog):
         "items": items,
         "roots": roots,
         "query": query,
+        "delete_target": delete_target,
+        "delete_dependencies": catalog_dependencies(target) if target is not None else [],
     })
 
 
@@ -370,7 +169,7 @@ def category_tree_fragments(request, category, context, *, created):
 
 def catalog_inline_response(request, catalog, record, status=200):
     state = {"id": record.pk, "name": record.name, "active": record.active, "revision": record.revision}
-    context = {"item": record, "catalog": catalog, "definition": CATALOGS[catalog]}
+    context = {"item": record, "catalog": catalog, "definition": CATALOGS[catalog], "query": catalog_query(request)}
     created = status == 201
     if catalog == "categories":
         state["parent_id"] = record.parent_id
@@ -388,7 +187,7 @@ def catalog_inline_response(request, catalog, record, status=200):
 
 
 @never_cache
-@family_required
+@family_edit_required
 @require_POST
 @transaction.atomic
 def catalog_inline_save(request, catalog, pk=None):
@@ -397,7 +196,9 @@ def catalog_inline_save(request, catalog, pk=None):
         raise Http404
     form_class = definition["form"]
     model = form_class._meta.model
-    record = get_object_or_404(model.objects.select_for_update(), pk=pk) if pk is not None else None
+    record = model.objects.select_for_update().filter(pk=pk).first() if pk is not None else None
+    if pk is not None and record is None:
+        return JsonResponse({"field": "name", "message": "Эта запись уже удалена."}, status=404)
     current_revision = record.revision if record else ""
     form = form_class(request.POST, instance=record)
     if form.is_valid():
@@ -414,15 +215,19 @@ def catalog_inline_save(request, catalog, pk=None):
 
 
 @never_cache
-@family_required
+@family_edit_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def catalog_item(request, catalog, pk=None, parent_pk=None):
     definition = CATALOGS.get(catalog)
     if definition is None:
         raise Http404
     form_class = definition["form"]
     label = definition["item_label"]
-    record = get_object_or_404(form_class._meta.model, pk=pk) if pk is not None else None
+    records = form_class._meta.model.objects.all()
+    if pk is not None and request.method == "POST":
+        records = records.select_for_update()
+    record = get_object_or_404(records, pk=pk) if pk is not None else None
     initial = None
     changing_parent = False
     focus = pk
@@ -464,25 +269,78 @@ def catalog_item(request, catalog, pk=None, parent_pk=None):
     )
 
 
-@never_cache
-@family_required
-@require_safe
-def members(request):
-    group = Group.objects.get(name=FAMILY_GROUP)
-    return render(
-        request,
-        "ledger/members.html",
-        {"members": group.user_set.order_by("username")},
-    )
+def catalog_dependencies(record):
+    relations = [
+        ("Операции в журнале", record.operation_set.all()),
+        ("Плановые правила", record.planrule_set.all()),
+    ]
+    if isinstance(record, Category):
+        relations.extend([
+            ("Подкатегории", record.children.all()),
+            ("Лимиты по категориям", record.categorylimit_set.all()),
+        ])
+    elif isinstance(record, PaymentMethod):
+        relations.extend([
+            ("Остатки", PaymentBalance.objects.filter(payment_method=record)),
+            ("Переводы", PaymentTransfer.objects.filter(Q(source=record) | Q(destination=record))),
+        ])
+    return [label for label, rows in relations if rows.exists()]
 
 
 @never_cache
-@family_required
-@require_http_methods(["GET", "POST"])
-def member_create(request):
-    form = FamilyMemberForm(request.POST if request.method == "POST" else None)
-    if form.is_valid():
-        enroll_member(form, Group.objects.get(name=FAMILY_GROUP))
-        messages.success(request, "Участник добавлен.")
-        return redirect("ledger:members")
-    return render(request, "ledger/member_form.html", {"form": form})
+@family_edit_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def catalog_delete(request, catalog, pk):
+    definition = CATALOGS.get(catalog)
+    if definition is None:
+        raise Http404
+    records = definition["form"]._meta.model.objects.all()
+    query = catalog_query(request)
+    as_json = request.headers.get("Accept") == "application/json"
+    conflict = ""
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                record = records.select_for_update().filter(pk=pk).first()
+                parent_id = getattr(record, "parent_id", None)
+                if record is not None:
+                    if request.POST.get("revision") == record.revision:
+                        record.delete()
+                    else:
+                        conflict = "Другой участник изменил запись. Проверьте её перед удалением."
+        except ProtectedError:
+            conflict = "У записи есть связанные данные."
+        except IntegrityError as error:
+            if getattr(error.__cause__, "sqlstate", None) != "23503":
+                raise
+            conflict = "Появились связанные данные. Проверьте запись перед удалением."
+        else:
+            if not conflict:
+                message = "Запись удалена." if record is not None else "Запись уже удалена."
+                if as_json:
+                    return JsonResponse({"deleted": True, "message": message})
+                messages.add_message(request, messages.SUCCESS if record is not None else messages.INFO, message)
+                return redirect(catalog_list_url(catalog, query=query, focus=parent_id))
+
+    record = records.filter(pk=pk).first()
+    if record is None:
+        message = "Запись уже удалена."
+        if as_json:
+            return JsonResponse({"deleted": True, "message": message})
+        messages.info(request, message)
+        return redirect(catalog_list_url(catalog, query=query))
+    parent_id = getattr(record, "parent_id", None)
+    if not as_json:
+        if conflict:
+            messages.warning(request, conflict)
+        return redirect(catalog_list_url(catalog, query=query, focus=parent_id or pk, confirm_delete=pk))
+
+    title = f"Удалить {'подкатегорию' if parent_id else definition['item_label']}"
+    status = 409 if request.method == "POST" else 200
+    return JsonResponse({
+        "title": title,
+        "name": str(record),
+        "revision": record.revision,
+        "dependencies": catalog_dependencies(record),
+        "message": conflict,
+    }, status=status)

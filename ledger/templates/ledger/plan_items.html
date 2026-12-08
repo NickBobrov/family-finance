@@ -6,12 +6,14 @@
           <strong>{{ item.rule.title }}</strong>
           <p class="expense-comment">{{ item.date|date:"j E Y" }} · {{ item.rule.get_kind_display }} · {{ item.rule.classification }}</p>
           {% if not item.calendar_verified %}<p class="expense-comment">Предварительная дата по календарю</p>{% endif %}
+          {% if item.original_date %}<p class="expense-comment">Перенесено с {{ item.original_date|date:"j E Y" }}</p>{% endif %}
         </div>
         <strong class="planned-amount">{{ item.rule.amount|floatformat:"2g" }} ₽</strong>
-        <div class="scheduled-actions">
+        {% if can_edit %}<div class="scheduled-actions">
           <a class="text-action" href="{% url 'ledger:plan-confirm' item.rule.pk item.slot %}">Подтвердить</a>
+          <a class="text-action" href="{% url 'ledger:plan-reschedule' item.rule.pk item.slot %}">Перенести</a>
           <a class="text-action text-danger" href="{% url 'ledger:plan-skip' item.rule.pk item.slot %}">Удалить</a>
-        </div>
+        </div>{% endif %}
       </li>
     {% endfor %}
   </ul>

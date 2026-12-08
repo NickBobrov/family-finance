@@ -30,6 +30,13 @@
         maintainAspectRatio: false,
         indexAxis: isBar ? "y" : "x",
         animation: false,
+        onClick: (_event, elements) => {
+          const row = rows[elements[0]?.index];
+          if (row?.url) window.location.assign(row.url);
+        },
+        onHover: (_event, elements) => {
+          canvas.style.cursor = elements.length ? "pointer" : "default";
+        },
         plugins: {
           legend: { display: false },
           tooltip: { callbacks: { label: (context) => currency.format(context.raw) } },

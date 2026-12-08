@@ -8,7 +8,16 @@
   <section class="panel" aria-label="Участники семьи">
     <ul class="record-list member-list">
       {% for member in members %}
-        <li><strong>{{ member.get_username }}</strong>{% if member == user %}<span>Вы</span>{% endif %}</li>
+        <li>
+          <div>
+            <strong>{{ member.user.get_username }}</strong>{% if member.user == user %} · Вы{% endif %}
+            <p class="muted">{{ member.get_role_display }}{% if not member.user.is_active %} · Доступ приостановлен{% endif %}</p>
+          </div>
+          <div class="heading-actions">
+            <a class="text-action" href="{% url 'ledger:member-access' member.pk %}">Доступ</a>
+            <a class="text-action" href="{% url 'ledger:member-password' member.pk %}">Восстановить пароль</a>
+          </div>
+        </li>
       {% endfor %}
     </ul>
   </section>

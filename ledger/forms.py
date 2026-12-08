@@ -85,6 +85,19 @@ class PeriodForm(forms.Form):
         return data
 
 
+class JournalForm(PeriodForm):
+    kind = forms.ChoiceField(label="Вид операции", required=False, choices=[("", "Все операции"), *Operation.Kind.choices])
+    category = forms.ModelChoiceField(label="Категория", required=False, queryset=Category.objects.none(), empty_label="Все категории")
+    income_type = forms.ModelChoiceField(label="Вид дохода", required=False, queryset=IncomeType.objects.none(), empty_label="Все виды")
+    payment_method = forms.ModelChoiceField(label="Платёжное средство", required=False, queryset=PaymentMethod.objects.none(), empty_label="Все средства")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].queryset = Category.objects.select_related("parent")
+        self.fields["income_type"].queryset = IncomeType.objects.all()
+        self.fields["payment_method"].queryset = PaymentMethod.objects.all()
+
+
 class OperationForm(forms.Form):
     date = date_field()
     amount = amount_field()
@@ -123,6 +136,18 @@ class OperationForm(forms.Form):
 
 class OperationCreateForm(OperationForm):
     submission_id = forms.UUIDField(widget=forms.HiddenInput)
+
+
+class PlanConfirmForm(OperationCreateForm):
+    schedule_version = forms.IntegerField(min_value=0, required=False, widget=forms.HiddenInput)
+
+
+class PlanSlotForm(forms.Form):
+    schedule_version = forms.IntegerField(min_value=0, required=False, widget=forms.HiddenInput)
+
+
+class PlanRescheduleForm(PlanSlotForm):
+    date = date_field("Новая дата")
 
 
 class OperationEditForm(OperationForm):
@@ -165,17 +190,22 @@ class PlanForm(forms.ModelForm):
         required=False,
         help_text="Укажите числа через запятую, например 10, 25.",
     )
+    workday_shift = forms.ChoiceField(
+        label="Перенос с нерабочего дня",
+        choices=[("", "По умолчанию"), *PlanRule.WorkdayShift.choices],
+        required=False,
+        help_text="Для зарплаты по умолчанию выбирается предыдущий рабочий день.",
+    )
 
     class Meta:
         model = PlanRule
         fields = [
             "title", "kind", "amount", "category", "income_type", "payment_method",
-            "frequency", "start_date", "weekday", "month_days", "end_date", "previous_workday",
+            "frequency", "start_date", "weekday", "month_days", "end_date", "workday_shift",
         ]
         labels = {
             "title": "Название",
             "frequency": "Периодичность",
-            "previous_workday": "Переносить с нерабочего дня на предыдущий рабочий",
         }
 
     def __init__(self, *args, **kwargs):
@@ -195,8 +225,15 @@ class PlanForm(forms.ModelForm):
             income_type = data.get("income_type")
             if not income_type:
                 self.add_error("income_type", "Выберите вид дохода.")
-            elif income_type.previous_workday:
-                data["previous_workday"] = True
+
+        if data.get("workday_shift") == "":
+            income_type = data.get("income_type")
+            # A form opened before the update can still submit the old checkbox.
+            legacy_shift = self.data.get(self.add_prefix("previous_workday")) == "on"
+            if legacy_shift or (income_type and income_type.previous_workday):
+                data["workday_shift"] = PlanRule.WorkdayShift.PREVIOUS
+            else:
+                data["workday_shift"] = PlanRule.WorkdayShift.NONE
 
         frequency = data.get("frequency")
         if frequency == PlanRule.Frequency.WEEKLY:

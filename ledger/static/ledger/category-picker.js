@@ -163,8 +163,10 @@ function enhanceCategoryPicker(select, template) {
   });
 }
 
-const categoryField = document.querySelector("select[data-category-picker]");
-const categoryTemplate = document.getElementById("category-picker-template");
-if (categoryField && categoryTemplate) {
-  enhanceCategoryPicker(categoryField, categoryTemplate);
+export function prepareCategoryPicker(root = document) {
+  const field = root.querySelector("select[data-category-picker]:not([hidden])");
+  const template = document.getElementById("category-picker-template");
+  if (field && template) enhanceCategoryPicker(field, template);
 }
+
+prepareCategoryPicker();

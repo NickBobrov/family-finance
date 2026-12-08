@@ -10,6 +10,7 @@
     </dl>
     <form method="post" class="form-actions">
       {% csrf_token %}
+      {% include "ledger/form_fields.html" %}
       <button class="button button-danger" type="submit">Удалить</button>
       <a class="button button-quiet" href="{{ back_url }}">Отмена</a>
     </form>
